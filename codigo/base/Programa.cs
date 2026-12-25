@@ -33,6 +33,7 @@ namespace Pkdor
                 if (orden == "regreso") return Regreso();
 #if PRUEBA
                 if (orden == "prueba") return Pruebas.Ejecutar(a[1]);
+                if (orden == "prueba-basica") return PruebasBasicas.Ejecutar(a[1]);
 #endif
             }
             catch (Exception e) { Log.Escribir("ERROR en '" + orden + "': " + e); return 0; } // nunca bloquear Sunshine

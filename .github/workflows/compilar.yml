@@ -1,0 +1,60 @@
+# Compila y comprueba la app en Windows con cada cambio, y deja un paquete para probar.
+name: Compilar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compilar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Comprobaciones
+        run: |
+          $t = New-Item -ItemType Directory "$env:RUNNER_TEMP\pruebas"
+          & .\codigo\compilar.ps1 -Prueba $t.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Start-Process "$t\prueba.exe" -ArgumentList 'prueba-basica', "`"$t`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Las comprobaciones no terminaron.' }
+          Get-Content "$t\resultado-basicas.txt" -Encoding UTF8
+          exit $p.ExitCode
+
+      - name: Firma del driver
+        run: |
+          Get-ChildItem driver\* -Include *.dll, *.cat | ForEach-Object {
+            $f = Get-AuthenticodeSignature $_.FullName
+            "$($_.Name): $($f.Status)"
+            if ($f.Status -ne 'Valid') { throw "Firma no valida: $($_.Name)" }
+          }
+          $h = (Get-FileHash driver\MttVDD.inf).Hash
+          if ($h -ne '550D211FE481E74DFE3F9D724ED78BE48B3A9113405965D683D9373E8D672F5D') { throw 'MttVDD.inf ha cambiado: Windows rechazaria el driver.' }
+
+      - name: Paquete
+        run: |
+          $zip = & .\codigo\empaquetar.ps1 -Version "0.0.$env:GITHUB_RUN_NUMBER" | Select-Object -Last 1
+          Expand-Archive $zip paquete
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Pkdor-Streaming-Menu-prueba-${{ github.run_number }}
+          path: paquete
+          if-no-files-found: error
+          retention-days: 30
