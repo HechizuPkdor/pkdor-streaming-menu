@@ -1,10 +1,10 @@
 <ScrollViewer xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" VerticalScrollBarVisibility="Auto" Focusable="False">
-  <StackPanel Margin="24" MaxWidth="640" HorizontalAlignment="Left">
+  <StackPanel Margin="24" MaxWidth="720">
     <TextBlock Style="{StaticResource Pagina}" Text="Pantalla virtual"/>
     <Border Style="{StaticResource Bloque}">
       <StackPanel>
         <DockPanel>
-          <Ellipse x:Name="Luz" Width="12" Height="12" Fill="#9AA3AF" Margin="0,2,10,0" DockPanel.Dock="Left"/>
+          <Ellipse x:Name="Luz" Width="12" Height="12" Fill="{StaticResource Apagado}" Margin="0,2,10,0" DockPanel.Dock="Left"/>
           <TextBlock x:Name="Estado" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Text="Comprobando…"/>
         </DockPanel>
         <TextBlock x:Name="Detalle" Style="{StaticResource Nota}" Margin="22,4,0,0"/>
@@ -17,15 +17,15 @@
       <StackPanel>
         <TextBlock Style="{StaticResource Titulo}" Text="Automático con Moonlight"/>
         <CheckBox x:Name="Auto" Content="Adaptar la pantalla al dispositivo que se conecta"/>
-        <TextBlock Style="{StaticResource Nota}" Margin="20,2,0,0" Text="Usa la resolución y los FPS elegidos en Moonlight."/>
+        <TextBlock Style="{StaticResource Nota}" Margin="54,2,0,0" Text="Usa la resolución y los FPS elegidos en Moonlight."/>
         <CheckBox x:Name="Solo" Content="Apagar mis monitores mientras juego por streaming"/>
         <CheckBox x:Name="Lista" Content="Funcionar aunque mi monitor esté apagado"/>
         <DockPanel Margin="0,14,0,0">
           <TextBlock Text="HDR" Width="100" VerticalAlignment="Center"/>
           <ComboBox x:Name="Hdr"><ComboBoxItem Tag="auto" Content="Según lo pida Moonlight"/><ComboBoxItem Tag="si" Content="Siempre activado"/><ComboBoxItem Tag="no" Content="Siempre desactivado"/></ComboBox>
         </DockPanel>
-        <TextBlock x:Name="Anterior" Foreground="#A33A00" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" Text="Sunshine todavía usa la versión anterior, PantallaVirtual. Marca la primera opción para pasar a Pkdor Streaming Menu."/>
-        <TextBlock x:Name="Conflicto" Foreground="#A33A00" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed"/>
+        <TextBlock x:Name="Anterior" Foreground="{StaticResource Aviso}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" Text="Sunshine todavía usa la versión anterior, PantallaVirtual. Marca la primera opción para pasar a Pkdor Streaming Menu."/>
+        <TextBlock x:Name="Conflicto" Foreground="{StaticResource Aviso}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed"/>
       </StackPanel>
     </Border>
 

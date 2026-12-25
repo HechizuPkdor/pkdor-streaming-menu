@@ -25,9 +25,13 @@ namespace Pkdor
         public bool Estaba, CaratulaNueva; bool marcado; ImageSource mini;
         public string Nombre { get; set; } public string Grupo { get; set; } public int Orden;
         public bool Marcado { get { return marcado; } set { marcado = value; Av("Marcado"); Av("Detalle"); if (AlCambiar != null) AlCambiar(); } }
-        public ImageSource Miniatura { get { return mini; } set { mini = value; Av("Miniatura"); } }
-        public string Detalle { get { return CaratulaNueva && marcado ? "Carátula nueva, sin guardar" : Estaba && marcado ? "En Moonlight" : Estaba ? "Se quitará al guardar" : marcado ? "Se añadirá al guardar" : ""; } }
+        public ImageSource Miniatura { get { return mini; } set { mini = value; Av("Miniatura"); Av("Ajuste"); Av("Hueco"); } }
+        public string Detalle { get { return CaratulaNueva && marcado ? "Carátula nueva" : Estaba && marcado ? "En Moonlight" : Estaba ? "Se quitará" : marcado ? "Se añadirá" : ""; } }
         public Visibility VerCaratula { get { return J == null ? Visibility.Collapsed : Visibility.Visible; } }
+        // Las carátulas verticales llenan la ficha; los iconos van centrados.
+        bool Alta { get { return mini != null && mini.Height > mini.Width * 1.2; } }
+        public Stretch Ajuste { get { return Alta ? Stretch.UniformToFill : Stretch.Uniform; } }
+        public Rect Hueco { get { return Alta ? new Rect(0, 0, 1, 1) : new Rect(0.18, 0.18, 0.64, 0.64); } }
         public string NombreCaratula { get { return "Cambiar carátula de " + Nombre; } }
         public bool Pendiente { get { return marcado != Estaba || (CaratulaNueva && marcado); } }
         public void Repintar() { Av("Detalle"); }
@@ -100,6 +104,7 @@ namespace Pkdor
     public class ModuloJuegos : Modulo
     {
         public override string Nombre { get { return "Juegos y tiendas"; } }
+        public override string Icono { get { return "\uE7FC"; } }
         public override string Descripcion { get { return "Elige qué juegos y tiendas aparecen en Moonlight."; } }
         readonly ObservableCollection<Fila> filas = new ObservableCollection<Fila>(); ICollectionView vista; bool preparado, buscado, lote;
 
@@ -133,7 +138,7 @@ namespace Pkdor
 
         bool Descartar()
         {
-            return !filas.Any(f => f.Pendiente) || MessageBox.Show(V.W, "Tienes cambios sin guardar en Juegos y tiendas. ¿Quieres descartarlos?", "Cambios sin guardar", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return !filas.Any(f => f.Pendiente) || Dialogo.Preguntar(V.W, "Cambios sin guardar", "Tienes cambios sin guardar en Juegos y tiendas. Si continúas, se perderán.", "Descartar", "Volver");
         }
         public override bool PuedeCerrar() { return Descartar(); }
 
@@ -166,7 +171,7 @@ namespace Pkdor
             foreach (var j in hay)
             {
                 string c = Caratulas.Archivo(j.id); var f = new Fila { J = j, Nombre = j.nombre, Grupo = j.tienda, Estaba = enLista.Contains(j.id), Orden = j.tienda == Deteccion.Tiendas ? 0 : j.tienda == "Steam" ? 1 : j.tienda == "Ya no instalados" ? 9 : j.propio ? 8 : 2 };
-                f.Marcado = f.Estaba; f.Miniatura = File.Exists(c) ? Caratulas.Leer(c, 108) : Caratulas.Leer(j.imagen, 108); r.Add(f);
+                f.Marcado = f.Estaba; f.Miniatura = File.Exists(c) ? Caratulas.Leer(c, 280) : Caratulas.Leer(j.imagen, 280); r.Add(f);
             }
             foreach (var a in apps.Where(a => { var id = ListaSunshine.IdDe(a); return id == null || hay.All(h => h.id != id); }))
             { var n = ListaSunshine.Nombre(a); r.Add(new Fila { EntradaAjena = n, Nombre = n, Grupo = "Otras entradas de Sunshine", Estaba = true, Marcado = true, Orden = 7 }); }
@@ -185,7 +190,7 @@ namespace Pkdor
         {
             var d = new Microsoft.Win32.OpenFileDialog { Title = "Elige la carátula de " + f.Nombre, Filter = "Imágenes|*.png;*.jpg;*.jpeg;*.bmp" };
             if (d.ShowDialog(V.W) != true) return;
-            var im = Caratulas.Leer(d.FileName, 108); if (im == null) { V.Decir("No se pudo abrir esa imagen.", true); return; }
+            var im = Caratulas.Leer(d.FileName, 280); if (im == null) { V.Decir("No se pudo abrir esa imagen.", true); return; }
             f.J.imagen = d.FileName; f.J.vertical = true; f.CaratulaNueva = true; f.Miniatura = im; f.Repintar(); Contar();
         }
 
@@ -194,20 +199,10 @@ namespace Pkdor
             var d = new Microsoft.Win32.OpenFileDialog { Title = "Elige el juego o programa", Filter = "Programas|*.exe" };
             if (d.ShowDialog(V.W) != true) return;
             string nombre = System.Diagnostics.FileVersionInfo.GetVersionInfo(d.FileName).ProductName; if (string.IsNullOrWhiteSpace(nombre)) nombre = Path.GetFileNameWithoutExtension(d.FileName);
-            nombre = PedirNombre(nombre.Trim()); if (nombre == null) return;
+            nombre = Dialogo.Texto(V.W, "Añadir programa", "Nombre que verás en Moonlight", nombre.Trim(), "Añadir"); if (nombre == null) return;
             var j = new Juego { id = "otro:" + Guid.NewGuid().ToString("N").Substring(0, 10), nombre = nombre, tienda = "Añadidos por ti", abrir = d.FileName, carpeta = Path.GetDirectoryName(d.FileName), imagen = d.FileName, propio = true, ejecutables = { Path.GetFileName(d.FileName) } };
-            var f = new Fila { J = j, Nombre = j.nombre, Grupo = j.tienda, Orden = 8, Miniatura = Caratulas.Leer(d.FileName, 108), Marcado = true, AlCambiar = Contar };
+            var f = new Fila { J = j, Nombre = j.nombre, Grupo = j.tienda, Orden = 8, Miniatura = Caratulas.Leer(d.FileName, 280), Marcado = true, AlCambiar = Contar };
             C<TextBox>("Filtro").Text = ""; filas.Add(f); Contar(); C<ListBox>("Lista").ScrollIntoView(f);
-        }
-
-        string PedirNombre(string def)
-        {
-            var t = new TextBox { Text = def, Height = 34, Padding = new Thickness(8, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 16), MaxLength = 80 };
-            var b = new Button { Content = "Añadir", IsDefault = true, Style = (Style)Application.Current.Resources["Principal"], HorizontalAlignment = HorizontalAlignment.Left };
-            var p = new StackPanel { Margin = new Thickness(24) }; p.Children.Add(new TextBlock { Text = "Nombre que verás en Moonlight" }); p.Children.Add(t); p.Children.Add(b);
-            var w = new Window { Title = "Añadir programa", Owner = V.W, Content = p, Width = 420, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, FontFamily = V.W.FontFamily, FontSize = 14 };
-            b.Click += (s, e) => { if (t.Text.Trim() != "") w.DialogResult = true; }; w.Loaded += (s, e) => { t.Focus(); t.SelectAll(); };
-            return w.ShowDialog() == true ? t.Text.Trim() : null;
         }
 
         // ---- Guardar

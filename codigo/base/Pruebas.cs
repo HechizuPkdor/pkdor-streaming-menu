@@ -43,27 +43,56 @@ namespace Pkdor
                 V("guardar: conserva orden y comandos previos", ListaSunshine.Nombre(a1[0]) == "Desktop" && (string)a1[1]["cmd"] == "steam://open/bigpicture" && (string)a1[2]["cmd"] == "xbox:");
                 V("guardar: carátulas PNG", a1.Where(q => ListaSunshine.IdDe(q) != null).All(q => File.Exists((string)q["image-path"]) && File.ReadAllBytes((string)q["image-path"])[1] == 'P'));
                 string t1 = File.ReadAllText(apps); ModuloJuegos.Aplicar(filas, apps, jj, car); V("guardar dos veces no cambia nada", File.ReadAllText(apps) == t1);
-                foreach (var f in filas) f.Marcado = f.Estaba && f.J == null; ModuloJuegos.Aplicar(filas, apps, jj, car); V("quitar deja solo Desktop", ListaSunshine.Apps(ListaSunshine.Leer(File.ReadAllText(apps))).Count == 1);
+                foreach (var f in filas) f.Marcado = f.Estaba && f.J == null; ModuloJuegos.Aplicar(filas, apps, jj, car); V("quitar deja solo las entradas ajenas", ListaSunshine.Apps(ListaSunshine.Leer(File.ReadAllText(apps))).Count == filas.Count(q => q.J == null));
                 V("texto especial", ListaSunshine.Editar("{\"apps\":[],\"env\":{}}", new[] { new Juego { id = "otro:1", nombre = "A \"B\" $ ñ" } }, new string[0], new string[0], car, "L.exe").Contains("A \\\"B\\\" $$ ñ"));
                 File.WriteAllText(Path.Combine(dir, "ejemplo-apps.json"), t1);
                 Hoja(Directory.GetFiles(Path.Combine(dir, "car")).OrderBy(f => f).ToArray(), Path.Combine(dir, "caratulas.png"));
 
                 // Imágenes de la ventana
-                foreach (var f in filas) f.Marcado = f.Estaba; var ap = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var v = new Ventana(); var w = v.W;
+                foreach (var f in filas) f.Marcado = f.Estaba; System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext()); var ap = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var v = new Ventana(); var w = v.W;
                 w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -6000; w.Show();
                 ((ModuloJuegos)v.Modulos[2]).Poner(filas); int n = 0;
                 foreach (var m in v.Modulos)
                 {
-                    v.Ir(m); if (n == 2) { filas.First(q => q.Nombre == "PEAK").Marcado = true; filas.First(q => q.Nombre == "Among Us").Marcado = true; }
-                    w.UpdateLayout(); w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    if (m is ModuloSunshine) Ejemplo((ModuloSunshine)m); v.Ir(m); if (m is ModuloSunshine) Entera(m, dir); if (n == 2) { filas.First(q => q.Nombre == "PEAK").Marcado = true; filas.First(q => q.Nombre == "Among Us").Marcado = true; }
+                    w.UpdateLayout(); w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); Esperar(600);
                     var f = (FrameworkElement)w.Content; var g = new DrawingVisual(); using (var k = g.RenderOpen()) k.DrawRectangle(new VisualBrush(f), null, new Rect(0, 0, f.ActualWidth, f.ActualHeight));
                     Png(g, f.ActualWidth, f.ActualHeight, 1.3, Path.Combine(dir, "ventana" + n++ + ".png"));
                 }
+                // Rendimiento: lectura real y ejemplo de informe
+                var mr = (ModuloRendimiento)v.Modulos[4]; v.Ir(mr); Esperar(1800); using (var co = new Consumo()) { System.Threading.Thread.Sleep(2000); var mu = co.Tomar(); o.AppendLine("--    ahora: " + new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(mu)); mr.Pintar(mu); mr.PintarGrabacion(new Informe { fecha = "24/12/2026 21:00", minutos = 42, muestras = 1260, media = new Muestra { gpu = 3.1, cpu = 1.4, cod = 22, vram = 410, ram = 120, latencia = 0.9, red = 61, gpuTotal = 91 }, pico = new Muestra { gpu = 5.2, cpu = 2.6, cod = 31, vram = 440, ram = 128, latencia = 1.4, red = 80, gpuTotal = 99 } }, false); Entera(mr, dir); }
+                // Parpadeo: la barra lateral no debe cambiar ni un píxel mientras la app trabaja
+                v.Ir(v.Modulos[0]); Esperar(900); var quieta = Lateral(w); double peor = 0; v.Hacer("Trabajando…", () => System.Threading.Thread.Sleep(900), "Listo.");
+                for (int k = 0; k < 14; k++) { Esperar(90); var ahora = Lateral(w); for (int z = 0; z < ahora.Length; z++) peor = Math.Max(peor, Math.Abs(ahora[z] - quieta[z])); }
+                V("barra lateral sin parpadeos (diferencia máxima " + peor + ")", peor == 0);
+                // Consumo de la ventana: con las luces en movimiento y en pausa
+                var luz = typeof(Ventana).GetMethod("Luces", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); var yo = System.Diagnostics.Process.GetCurrentProcess(); v.Ir(v.Modulos[0]); Esperar(1000);
+                foreach (bool mover in new[] { true, false }) { luz.Invoke(v, new object[] { mover }); Esperar(500); yo.Refresh(); var t0 = yo.TotalProcessorTime; Esperar(4000); yo.Refresh(); o.AppendLine("--    CPU con luces " + (mover ? "en movimiento" : "en pausa") + ": " + ((yo.TotalProcessorTime - t0).TotalMilliseconds / 40).ToString("0.0") + " % de un núcleo; memoria " + yo.PrivateMemorySize64 / 1048576 + " MB"); }
+                var act = Actualizador.Buscar(true); V("actualizaciones: consulta a GitHub (" + (act == null ? "al día" : act.Etiqueta) + ")", true);
             }
             catch (Exception e) { o.AppendLine("EXCEPCIÓN " + e); mal++; }
             File.WriteAllText(Path.Combine(dir, "resultado.txt"), o.ToString()); return mal;
         }
 
+        static byte[] Lateral(Window w)
+        {
+            var f = (FrameworkElement)w.Content; var g = new DrawingVisual(); using (var k = g.RenderOpen()) k.DrawRectangle(new VisualBrush(f), null, new Rect(0, 0, f.ActualWidth, f.ActualHeight));
+            var r = new RenderTargetBitmap(262, 600, 96, 96, PixelFormats.Pbgra32); r.Render(g); var b = new byte[262 * 600 * 4]; r.CopyPixels(b, 262 * 4, 0); return b;
+        }
+        static void Esperar(int ms) { var f = new DispatcherFrame(); var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) }; t.Tick += (s, e) => { t.Stop(); f.Continue = false; }; t.Start(); Dispatcher.PushFrame(f); }
+        // Captura el contenido entero de una página larga, no solo lo visible.
+        static void Entera(Modulo m, string dir)
+        {
+            Esperar(700);
+            var sv = m.Vista as ScrollViewer ?? ((DockPanel)m.Vista).Children.OfType<ScrollViewer>().First(); var f = (FrameworkElement)sv.Content; var g = new DrawingVisual(); var r = new Rect(0, 0, f.ActualWidth, f.ActualHeight);
+            using (var k = g.RenderOpen()) { k.DrawRectangle((Brush)Application.Current.Resources["Fondo"], null, r); k.DrawRectangle(new VisualBrush(f), null, r); }
+            Png(g, r.Width, r.Height, 1, Path.Combine(dir, "entera-" + m.GetType().Name + ".png"));
+        }
+        static void Ejemplo(ModuloSunshine m)
+        {
+            var a = new ApiSunshine("x", "y"); a.Transporte = (q, r, b) => r == "/api/clients/list" ? "{\"status\":true,\"named_certs\":[{\"name\":\"Portátil\",\"uuid\":\"1\",\"enabled\":true},{\"name\":\"Móvil\",\"uuid\":\"2\",\"enabled\":false}]}" : "{\"pairings\":[{\"id\":\"0\",\"name\":\"\",\"address\":\"192.168.1.50\"}]}";
+            m.Conectado(a, new Dictionary<string, string> { { "nvenc_preset", "4" }, { "upnp", "enabled" }, { "gamepad", "x360" } });
+        }
         static void Hoja(string[] fs, string dest)
         {
             var v = new DrawingVisual(); int c = 10; using (var d = v.RenderOpen()) for (int i = 0; i < fs.Length; i++) d.DrawImage(Caratulas.Leer(fs[i], 200), new Rect(i % c * 130, i / c * 190, 122, 183));

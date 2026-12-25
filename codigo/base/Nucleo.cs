@@ -80,6 +80,11 @@ namespace Pkdor
         public int Ancho = 1920, Alto = 1080, Hz = 60;
         public bool HdrManual = false;
         public string ModoManual = "solo";     // solo | junto
+        public bool BuscarAlAbrir = true;      // consultar GitHub al abrir la ventana
+        public bool VersionesPrueba = false;
+
+        // La ventana comparte una sola copia para que un módulo no borre los ajustes de otro.
+        static Ajustes comun; public static Ajustes Comun { get { return comun ?? (comun = Leer()); } }
 
         public static Ajustes Leer()
         {
@@ -98,6 +103,8 @@ namespace Pkdor
                     if (k == "alto" && int.TryParse(v, out n)) a.Alto = n;
                     if (k == "hz" && int.TryParse(v, out n)) a.Hz = n;
                     if (k == "hdr_manual") a.HdrManual = v == "1";
+                    if (k == "buscar_al_abrir") a.BuscarAlAbrir = v == "1";
+                    if (k == "versiones_prueba") a.VersionesPrueba = v == "1";
                     if (k == "modo_manual") a.ModoManual = v == "junto" ? "junto" : "solo";
                 }
             }
@@ -109,7 +116,8 @@ namespace Pkdor
             Directory.CreateDirectory(Rutas.Datos);
             File.WriteAllLines(Rutas.Ajustes, new[] {
                 "solo_virtual=" + (SoloVirtual ? 1 : 0), "siempre_lista=" + (SiempreLista ? 1 : 0), "hdr=" + Hdr,
-                "ancho=" + Ancho, "alto=" + Alto, "hz=" + Hz, "hdr_manual=" + (HdrManual ? 1 : 0), "modo_manual=" + ModoManual });
+                "ancho=" + Ancho, "alto=" + Alto, "hz=" + Hz, "hdr_manual=" + (HdrManual ? 1 : 0), "modo_manual=" + ModoManual,
+                "buscar_al_abrir=" + (BuscarAlAbrir ? 1 : 0), "versiones_prueba=" + (VersionesPrueba ? 1 : 0) });
         }
     }
 
@@ -794,6 +802,13 @@ namespace Pkdor
         {
             using (var s = new System.ServiceProcess.ServiceController("SunshineService"))
             { s.Start(); s.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Running, TimeSpan.FromSeconds(30)); }
+        }
+
+        public const string AvisoDetener = "Nadie podrá conectarse hasta que lo inicies de nuevo en este PC. Si estás jugando a distancia, perderás la conexión y no podrás recuperarla desde fuera.";
+        public static void Detener()
+        {
+            using (var s = new System.ServiceProcess.ServiceController("SunshineService"))
+            { if (s.Status == System.ServiceProcess.ServiceControllerStatus.Stopped) return; s.Stop(); s.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30)); }
         }
 
         // Si estaba en marcha, lo reinicia para que lea los cambios.

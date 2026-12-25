@@ -1,3 +1,5 @@
+<img src="codigo/logo/logo.png" width="112" alt="Logo: yelmo con cuernos y visor en forma de play">
+
 # Pkdor Streaming Menu
 
 Asistente para configurar el streaming de juegos con [Sunshine](https://github.com/LizardByte/Sunshine) y [Moonlight](https://moonlight-stream.org/) en Windows, sin editar archivos ni escribir comandos.
@@ -6,8 +8,16 @@ Asistente para configurar el streaming de juegos con [Sunshine](https://github.c
 
 - **Pantalla virtual.** Al conectarte, crea una pantalla con la resolución, los FPS y el HDR que pide Moonlight. Funciona con el monitor apagado y lo restaura al terminar.
 - **Juegos y tiendas.** Detecta los juegos de Steam, Xbox, GOG, Epic Games, Ubisoft y Riot, y las tiendas instaladas. Eliges cuáles aparecen en Moonlight, con su carátula. Al cerrar un juego, la transmisión termina sola.
+- **Sunshine.** Empareja dispositivos con su PIN, bloquéalos o quítalos, activa o desactiva UPnP y ajusta el codificador (NVIDIA NVENC, AMD, Intel o procesador) sin abrir la web. Usa el mismo usuario y clave del panel.
 
-La aplicación no usa la red.
+- **Rendimiento.** Muestra cuánta gráfica, procesador, codificador, memoria y red usa la transmisión, en vivo o durante una partida entera.
+
+Avisa cuando hay una versión nueva en GitHub y la instala desde la propia aplicación.
+
+## Red y privacidad
+
+- Consulta GitHub al abrirse para buscar versiones nuevas. Se puede desactivar en Inicio. No envía datos tuyos.
+- La clave de Sunshine solo se envía al Sunshine de tu PC, tras comprobar su certificado. Nunca se guarda: se pide cada vez que abres la aplicación.
 
 ## Requisitos
 
@@ -22,6 +32,8 @@ La aplicación no usa la red.
 4. En **Juegos y tiendas**, marca lo que quieras y pulsa **Guardar en Moonlight**.
 
 Haz la primera prueba con el monitor encendido. Guardar cambios reinicia Sunshine y corta cualquier transmisión en curso.
+
+Al cerrar la ventana, la aplicación sigue en segundo plano con un icono junto al reloj. Desde él puedes volver a abrirla, iniciar o detener Sunshine, o salir del todo.
 
 Si te quedas sin imagen con la pantalla virtual encendida, pulsa **Ctrl + Alt + Mayús + F10**.
 
@@ -49,7 +61,7 @@ Necesitas Visual Studio Build Tools con el compilador de C#.
 powershell -ExecutionPolicy Bypass -File codigo\compilar.ps1
 ```
 
-`codigo\empaquetar.ps1` compila y crea en `salida` el `.zip` para compartir.
+Las versiones 0.x son de desarrollo; la 1.0 será la primera versión final. El número está en `codigo\version.txt`. `codigo\empaquetar.ps1` compila y crea en `salida` el `.zip` para compartir. La aplicación solo ofrece versiones publicadas en Releases con ese `.zip` y una etiqueta como `v0.3`.
 
 Para añadir un módulo, crea una clase que herede de `Modulo` en `codigo\modulos` y agrégala a la lista de `codigo\base\Ventana.cs`.
 

@@ -14,8 +14,9 @@ namespace Pkdor
     public class ModuloPantalla : Modulo
     {
         public override string Nombre { get { return "Pantalla virtual"; } }
+        public override string Icono { get { return "\uE7F4"; } }
         public override string Descripcion { get { return "Adapta la imagen al dispositivo desde el que juegas, aunque tu monitor esté apagado."; } }
-        readonly Ajustes aj = Ajustes.Leer(); bool cargando = true;
+        readonly Ajustes aj = Ajustes.Comun; bool cargando = true;
 
         public override string Resumen()
         {
@@ -55,7 +56,7 @@ namespace Pkdor
             C<Button>("Quitar").Content = "Quitar pantalla virtual";
             C<Button>("Quitar").Click += (s, e) =>
             {
-                if (MessageBox.Show(V.W, "Se eliminará la pantalla virtual y se desconectará de Sunshine, que se reiniciará: cualquier transmisión en curso se cortará. El driver seguirá guardado en Windows y podrás activarla de nuevo.", "Quitar pantalla virtual", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+                if (!Dialogo.Preguntar(V.W, "Quitar pantalla virtual", "Se eliminará la pantalla virtual y se desconectará de Sunshine, que se reiniciará: cualquier transmisión en curso se cortará. El driver seguirá guardado en Windows y podrás activarla de nuevo.", "Quitar")) return;
                 V.Hacer("Quitando…", Operaciones.QuitarTodo, "Pantalla virtual eliminada.");
             };
         }
@@ -75,14 +76,7 @@ namespace Pkdor
         // Si nadie confirma en 15 segundos es que no se ve la imagen: se vuelve al monitor.
         void Confirmar()
         {
-            int n = 15; bool ok = false;
-            var t = new TextBlock { FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) };
-            var b = new Button { Content = "Mantener", Style = (Style)Application.Current.Resources["Principal"], HorizontalAlignment = HorizontalAlignment.Left };
-            var p = new StackPanel { Margin = new Thickness(24) }; p.Children.Add(t); p.Children.Add(b);
-            var d = new Window { Title = "¿Ves esta ventana?", Content = p, Width = 420, SizeToContent = SizeToContent.Height, Topmost = true, WindowStartupLocation = WindowStartupLocation.CenterScreen, ResizeMode = ResizeMode.NoResize, FontFamily = V.W.FontFamily };
-            Action poner = () => t.Text = "Si no respondes, volverás a tu monitor en " + n + " s.";
-            var k = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; k.Tick += (s, e) => { if (--n <= 0) d.Close(); else poner(); };
-            b.Click += (s, e) => { ok = true; d.Close(); }; poner(); k.Start(); d.ShowDialog(); k.Stop();
+            bool ok = Dialogo.CuentaAtras("¿Ves esta ventana?", n => "Si no respondes, volverás a tu monitor en " + n + " s.", 15, "Mantener");
             if (!ok) V.Hacer("Volviendo a tu monitor…", Operaciones.Terminar, "Tu monitor está restaurado.");
         }
 
@@ -91,13 +85,13 @@ namespace Pkdor
             if (cargando) { Preparar(); cargando = false; }
             Vista v; try { v = Pantallas.Ver(); } catch (Exception e) { C<TextBlock>("Estado").Text = "No se pudo leer el estado"; C<TextBlock>("Detalle").Text = e.Message; return; }
             string fis = v.Fisicos.Count == 0 ? "Ningún monitor físico encendido." : "Monitor en uso: " + string.Join(", ", v.Fisicos) + ".";
-            bool inst = v.Driver != Driver.Situacion.NoInstalado; string e1, d1 = fis, col = "#9AA3AF";
+            bool inst = v.Driver != Driver.Situacion.NoInstalado; string e1, d1 = fis, col = "Apagado";
             if (!inst) { e1 = "Driver sin activar"; d1 = Driver.EnWindows() ? "El driver ya está en tu PC. Actívalo para empezar." : "Al activarlo se instalará el driver incluido."; }
-            else if (v.Driver == Driver.Situacion.ConError) { e1 = "El driver tiene un error"; d1 = "Prueba a quitar la pantalla virtual y activarla de nuevo."; col = "#C0392B"; }
-            else if (v.Activa) { e1 = "Encendida: " + v.W + " x " + v.H + " a " + v.Hz + " Hz" + (v.Hdr ? ", HDR" : ""); col = "#1E8E4E"; }
-            else if (v.Driver == Driver.Situacion.Activo) { e1 = "Lista, en espera"; col = "#1F5FBF"; }
+            else if (v.Driver == Driver.Situacion.ConError) { e1 = "El driver tiene un error"; d1 = "Prueba a quitar la pantalla virtual y activarla de nuevo."; col = "Error"; }
+            else if (v.Activa) { e1 = "Encendida: " + v.W + " x " + v.H + " a " + v.Hz + " Hz" + (v.Hdr ? ", HDR" : ""); col = "Bien"; }
+            else if (v.Driver == Driver.Situacion.Activo) { e1 = "Lista, en espera"; col = "Acento"; }
             else e1 = "Apagada";
-            C<TextBlock>("Estado").Text = e1; C<TextBlock>("Detalle").Text = d1; C<Ellipse>("Luz").Fill = (Brush)new BrushConverter().ConvertFromString(col);
+            C<TextBlock>("Estado").Text = e1; C<TextBlock>("Detalle").Text = d1; C<Ellipse>("Luz").Fill = Pincel(col);
             C<Button>("Activar").Visibility = inst ? Visibility.Collapsed : Visibility.Visible;
             C<Button>("Restaurar").Visibility = v.Activa ? Visibility.Visible : Visibility.Collapsed;
             C<Border>("BloqueAuto").IsEnabled = inst && Sunshine.Existe; C<Border>("BloqueManual").IsEnabled = inst; C<Button>("Quitar").IsEnabled = inst;

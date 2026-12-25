@@ -6,45 +6,63 @@
       <Button x:Name="Otro" DockPanel.Dock="Right" Content="Añadir programa…" Margin="8,0,0,0"/>
       <Button x:Name="Buscar" DockPanel.Dock="Right" Content="Buscar de nuevo" Margin="8,0,0,0"/>
       <Grid>
-        <TextBox x:Name="Filtro" Height="36" Padding="10,0" VerticalContentAlignment="Center" BorderBrush="#B9C0CA" AutomationProperties.Name="Filtrar por nombre"/>
-        <TextBlock x:Name="Pista" Text="Filtrar por nombre" Foreground="#6B7584" Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+        <TextBox x:Name="Filtro" AutomationProperties.Name="Filtrar por nombre"/>
+        <TextBlock x:Name="Pista" Text="Filtrar por nombre" Foreground="{StaticResource Suave}" Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
       </Grid>
     </DockPanel>
   </StackPanel>
   <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
     <Button x:Name="Guardar" DockPanel.Dock="Right" Style="{StaticResource Principal}" Content="Guardar en Moonlight"/>
-    <Button x:Name="Todos" DockPanel.Dock="Right" Content="Marcar todos los juegos" Margin="0,0,8,0"/>
+    <Button x:Name="Todos" DockPanel.Dock="Right" Content="Marcar todos los juegos" Margin="0,0,10,0"/>
     <TextBlock x:Name="Cambios" VerticalAlignment="Center" TextWrapping="Wrap"/>
   </DockPanel>
-  <Border Background="White" BorderBrush="#DDE1E7" BorderThickness="1" CornerRadius="8" Padding="4">
+  <Border Style="{StaticResource Bloque}" Padding="8,4,2,4" Margin="0">
     <Grid>
-      <ListBox x:Name="Lista" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel">
+      <ListBox x:Name="Lista" BorderThickness="0" Background="Transparent" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False">
+        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
         <ListBox.ItemContainerStyle>
           <Style TargetType="ListBoxItem">
-            <Setter Property="Focusable" Value="False"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="b" Background="Transparent" Padding="12,5" CornerRadius="5"><ContentPresenter/></Border>
-              <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#F1F4F9"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+            <Setter Property="Focusable" Value="False"/><Setter Property="Foreground" Value="{StaticResource Texto}"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter Margin="6"/></ControlTemplate></Setter.Value></Setter>
           </Style>
         </ListBox.ItemContainerStyle>
-        <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="12,14,0,4"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
+        <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" Foreground="{StaticResource Texto}" Margin="8,16,0,4"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
         <ListBox.ItemTemplate>
           <DataTemplate>
-            <DockPanel>
-              <Button DockPanel.Dock="Right" Content="Carátula…" Height="30" Padding="10,0" VerticalAlignment="Center" Visibility="{Binding VerCaratula}" AutomationProperties.Name="{Binding NombreCaratula}"/>
-              <CheckBox IsChecked="{Binding Marcado, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0" AutomationProperties.Name="{Binding Nombre}">
-                <StackPanel Orientation="Horizontal" Margin="6,0,0,0">
-                  <Border Width="36" Height="54" CornerRadius="3" Background="#E3E7ED" Margin="0,0,12,0"><Image Source="{Binding Miniatura}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/></Border>
-                  <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Nombre}" TextTrimming="CharacterEllipsis" MaxWidth="400"/>
-                    <TextBlock Text="{Binding Detalle}" Foreground="#5A6473" FontSize="12.5"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+            <Grid x:Name="Ficha" Width="132" Background="Transparent">
+              <CheckBox Margin="0" IsChecked="{Binding Marcado, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Nombre}" ToolTip="{Binding Nombre}">
+                <CheckBox.Template><ControlTemplate TargetType="CheckBox">
+                  <StackPanel Background="Transparent">
+                    <Grid Width="132" Height="198" RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform x:Name="s"/></Grid.RenderTransform>
+                      <Border CornerRadius="12" Background="#66071722" BorderBrush="{StaticResource Linea}" BorderThickness="1"/>
+                      <Border x:Name="img" CornerRadius="12" Margin="1" Opacity="0.62"><Border.Background><ImageBrush ImageSource="{Binding Miniatura}" Stretch="{Binding Ajuste}" Viewport="{Binding Hueco}" RenderOptions.BitmapScalingMode="HighQuality"/></Border.Background></Border>
+                      <Border x:Name="aro" CornerRadius="13" Margin="-1" BorderThickness="3" BorderBrush="{StaticResource Acento}" Opacity="0"/>
+                      <Border x:Name="ok" Width="28" Height="28" CornerRadius="14" Background="{StaticResource Acento}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" RenderTransformOrigin="0.5,0.5"><Border.RenderTransform><ScaleTransform x:Name="k" ScaleX="0" ScaleY="0"/></Border.RenderTransform><TextBlock FontFamily="{StaticResource Iconos}" Text="&#xE73E;" FontSize="14" Foreground="{StaticResource SobreAcento}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                      <Border x:Name="foco" CornerRadius="16" Margin="-5" BorderThickness="2" BorderBrush="White" Visibility="Collapsed"/>
+                    </Grid>
+                    <TextBlock Text="{Binding Nombre}" TextTrimming="CharacterEllipsis" Margin="2,8,2,0" Foreground="{StaticResource Texto}"/>
+                    <TextBlock Text="{Binding Detalle}" FontSize="12.5" Height="18" Margin="2,0" Foreground="{StaticResource Suave}"/>
                   </StackPanel>
-                </StackPanel>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                      <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="s" Storyboard.TargetProperty="ScaleX" To="1.04" Duration="0:0:0.18"/><DoubleAnimation Storyboard.TargetName="s" Storyboard.TargetProperty="ScaleY" To="1.04" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                      <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="s" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.22"/><DoubleAnimation Storyboard.TargetName="s" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.22"/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
+                    <Trigger Property="IsChecked" Value="True">
+                      <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="aro" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/><DoubleAnimation Storyboard.TargetName="img" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/><DoubleAnimation Storyboard.TargetName="k" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.2"/><DoubleAnimation Storyboard.TargetName="k" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.2"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                      <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="aro" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/><DoubleAnimation Storyboard.TargetName="img" Storyboard.TargetProperty="Opacity" To="0.62" Duration="0:0:0.18"/><DoubleAnimation Storyboard.TargetName="k" Storyboard.TargetProperty="ScaleX" To="0" Duration="0:0:0.15"/><DoubleAnimation Storyboard.TargetName="k" Storyboard.TargetProperty="ScaleY" To="0" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="foco" Property="Visibility" Value="Visible"/></Trigger>
+                  </ControlTemplate.Triggers></ControlTemplate></CheckBox.Template>
               </CheckBox>
-            </DockPanel>
+              <Button x:Name="Car" Content="Carátula…" Height="30" Padding="10,0" FontSize="12.5" Background="#CC0C2A3A" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,158,0,0" Visibility="{Binding VerCaratula}" Opacity="0" AutomationProperties.Name="{Binding NombreCaratula}"/>
+            </Grid>
+            <DataTemplate.Triggers>
+              <Trigger SourceName="Ficha" Property="IsMouseOver" Value="True"><Setter TargetName="Car" Property="Opacity" Value="1"/></Trigger>
+              <Trigger SourceName="Car" Property="IsKeyboardFocused" Value="True"><Setter TargetName="Car" Property="Opacity" Value="1"/></Trigger>
+            </DataTemplate.Triggers>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <TextBlock x:Name="Vacio" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#5A6473" Text="Ningún juego coincide con el filtro."/>
+      <TextBlock x:Name="Vacio" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Suave}" Text="Ningún juego coincide con el filtro."/>
     </Grid>
   </Border>
 </DockPanel>

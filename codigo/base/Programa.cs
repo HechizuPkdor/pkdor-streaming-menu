@@ -15,7 +15,6 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 
 [assembly: AssemblyTitle("Pkdor Streaming Menu")]
-[assembly: AssemblyVersion("1.0.0.0")]
 
 namespace Pkdor
 {
@@ -31,17 +30,37 @@ namespace Pkdor
                 if (orden == "terminar") { Operaciones.Terminar(); return 0; }
                 if (orden == "vigilar") return Vigilar(a.Length > 1 && a[1] == "sunshine");
                 if (orden == "regreso") return Regreso();
+                if (orden == "medir") return EnMedida();
+                if (orden == "bandeja") return EnBandeja(a.Length < 2);
 #if PRUEBA
                 if (orden == "prueba") return Pruebas.Ejecutar(a[1]);
                 if (orden == "prueba-basica") return PruebasBasicas.Ejecutar(a[1]);
 #endif
             }
             catch (Exception e) { Log.Escribir("ERROR en '" + orden + "': " + e); return 0; } // nunca bloquear Sunshine
-            Rutas.Migrar();
-            var app = new Application(); app.Run(new Ventana().W);
-            return 0;
+            return Abrir(orden == "reabrir");
         }
 
+        // En métodos aparte: así los procesos en segundo plano no cargan la parte gráfica y ocupan menos memoria.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static int EnMedida() { return Grabacion.Ejecutar(); }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static int EnBandeja(bool avisar) { return Bandeja.Ejecutar(avisar); }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static int Abrir(bool esperar)
+        {
+            Mutex m; if (!Unica.Tomar("PkdorStreaming.Ventana", esperar ? 10000 : 0, out m)) { Unica.Avisar(Unica.Mostrar); return 0; }
+            Unica.Avisar(Unica.FinBandeja); Rutas.Migrar();
+            // Restos de versiones anteriores: la clave recordada y la medición de red ya no se usan.
+            foreach (var f in new[] { "acceso.bin", "conexion.json" }) try { File.Delete(System.IO.Path.Combine(Rutas.Datos, f)); } catch (Exception e) { Log.Escribir("Limpieza: " + e.Message); }
+            var app = new Application(); var v = new Ventana(); bool apagando = false; app.SessionEnding += (s, e) => apagando = true;
+            Unica.Escuchar(Unica.Mostrar, () => v.W.Dispatcher.BeginInvoke(new Action(v.Traer)));
+            app.Run(v.W);
+            if (!v.Forzada && !apagando) Process.Start(new ProcessStartInfo(Rutas.Exe, "bandeja") { UseShellExecute = true });
+            GC.KeepAlive(m); return 0;
+        }
         static int Entorno(string n, int def)
         {
             double v; return double.TryParse(Environment.GetEnvironmentVariable(n), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? (int)Math.Round(v) : def;

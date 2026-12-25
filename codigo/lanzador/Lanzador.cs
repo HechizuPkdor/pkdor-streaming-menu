@@ -14,7 +14,6 @@ using System.Threading;
 using System.Web.Script.Serialization;
 
 [assembly: AssemblyTitle("Pkdor Lanzador")]
-[assembly: AssemblyVersion("1.0.0.0")]
 
 namespace Pkdor
 {
