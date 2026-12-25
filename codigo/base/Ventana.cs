@@ -53,7 +53,7 @@ namespace Pkdor
 
         static List<Modulo> CrearModulos()
         {
-            return new List<Modulo> { new ModuloInicio(), new ModuloPantalla(), new ModuloJuegos(), new ModuloSunshine(), new ModuloRendimiento() };
+            return new List<Modulo> { new ModuloInicio(), new ModuloPantalla(), new ModuloJuegos(), new ModuloSonido(), new ModuloWindows(), new ModuloSunshine(), new ModuloRendimiento() };
         }
 
         public static object Xaml(string recurso)
@@ -79,6 +79,7 @@ namespace Pkdor
             }
             menu.SelectionChanged += (s, e) => { if (menu.SelectedIndex >= 0) Mostrar(Modulos[menu.SelectedIndex]); };
             menu.SelectedIndex = 0;
+            C<Button>("Salir").Click += (s, e) => Salir();
             W.Closing += (s, e) => { if (!forzar && (ocupado || Modulos.Any(m => !m.PuedeCerrar()))) e.Cancel = true; };
             W.Closed += (s, e) => { foreach (var m in Modulos) try { m.AlCerrar(); } catch (Exception x) { Log.Escribir("Al cerrar " + m.Nombre + ": " + x.Message); } };
             // El teclado también se ignora mientras hay un trabajo en marcha.
@@ -126,6 +127,8 @@ namespace Pkdor
         public void Traer() { if (W.WindowState == WindowState.Minimized) W.WindowState = WindowState.Normal; W.Activate(); W.Topmost = true; W.Topmost = false; }
 
         public void Ir(Modulo m) { C<ListBox>("Menu").SelectedIndex = Modulos.IndexOf(m); }
+        // Cierra del todo, sin dejar el icono junto al reloj. Sunshine y la pantalla virtual no dependen de la ventana.
+        public void Salir() { if (!ocupado && Modulos.All(m => m.PuedeCerrar())) CerrarYa(); }
         // Cierra sin preguntar: solo para reabrir tras una actualización.
         public void CerrarYa() { forzar = true; W.Close(); }
 
@@ -171,7 +174,7 @@ namespace Pkdor
             if (bien && luego != null) luego();
             actual.Refrescar();
         }
-        void Bloquear(bool si) { foreach (UIElement e in new UIElement[] { C<ContentControl>("Pagina"), C<ListBox>("Menu") }) e.IsHitTestVisible = !si; }
+        void Bloquear(bool si) { foreach (UIElement e in new UIElement[] { C<ContentControl>("Pagina"), C<ListBox>("Menu"), C<Button>("Salir") }) e.IsHitTestVisible = !si; }
         public static Task EnHilo(Action f)
         {
             var t = new TaskCompletionSource<bool>();

@@ -30,7 +30,11 @@ namespace Pkdor
             var ctx = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext(); SynchronizationContext.SetSynchronizationContext(ctx);
             Unica.Escuchar(Unica.FinBandeja, () => ctx.Post(_ => Application.ExitThread(), null));
             abrir.Click += (s, e) => Abrir(); n.BalloonTipClicked += (s, e) => Abrir(); n.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Abrir(); }; salir.Click += (s, e) => Application.ExitThread();
-            menu.Opening += (s, e) => { bool on = Sunshine.EnMarcha(); sun.Text = on ? "Detener Sunshine" : "Iniciar Sunshine"; sun.Enabled = Sunshine.Existe; };
+            var son = new ToolStripMenuItem("Sonido"); menu.Items.Insert(2, son);
+            foreach (var q in Sonido.Modos) { var k = q; var it = new ToolStripMenuItem(Sonido.Nombre(k)) { Tag = k }; son.DropDownItems.Add(it); it.Click += (s, e) => ThreadPool.QueueUserWorkItem(_ => { try { Sonido.Elegir(k); } catch (Exception x) { Log.Escribir("Sonido: " + x.Message); } }); }
+            menu.Opening += (s, e) => {
+                string mo = Sonido.Modo; foreach (ToolStripMenuItem i in son.DropDownItems) i.Checked = (string)i.Tag == mo;
+                bool on = Sunshine.EnMarcha(); sun.Text = on ? "Detener Sunshine" : "Iniciar Sunshine"; sun.Enabled = Sunshine.Existe; };
             sun.Click += (s, e) =>
             {
                 bool on = Sunshine.EnMarcha(); if (on && MessageBox.Show(Sunshine.AvisoDetener, "Detener Sunshine", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;

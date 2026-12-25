@@ -45,6 +45,14 @@
       </StackPanel>
     </Border>
 
+    <Border Style="{StaticResource Bloque}" x:Name="BloqueDriver">
+      <StackPanel>
+        <TextBlock Style="{StaticResource Titulo}" Text="Driver de la pantalla virtual"/>
+        <TextBlock x:Name="VersionDriver" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        <WrapPanel><Button x:Name="SubirDriver" Style="{StaticResource Principal}" Content="Actualizar driver" Margin="0,14,10,0"/><Button x:Name="BajarDriver" Content="Volver al driver anterior" Margin="0,14,10,0"/></WrapPanel>
+      </StackPanel>
+    </Border>
+
     <DockPanel Margin="4,0,4,0">
       <Button x:Name="Quitar" Content="Quitar todo" DockPanel.Dock="Right" Margin="12,0,0,0"/>
       <TextBlock Style="{StaticResource Nota}" VerticalAlignment="Center" Text="Si te quedas sin imagen, pulsa Ctrl + Alt + Mayús + F10 para volver a tu monitor."/>

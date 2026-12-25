@@ -14,6 +14,8 @@ namespace Pkdor
         static readonly StringBuilder o = new StringBuilder(); static int mal;
         static void V(string n, bool ok) { o.AppendLine((ok ? "OK    " : "FALLO ") + n); if (!ok) mal++; }
 
+        class Falso : AjusteWindows { public string V; public override bool Aplicado() { return V == "si"; } public override string Leer() { return V; } public override void Restaurar(string v) { V = v; } public override void Aplicar() { V = "si"; } }
+
         public static int Ejecutar(string dir)
         {
             try
@@ -24,6 +26,12 @@ namespace Pkdor
                 V("driver: modo pedido primero y conserva el anterior", m[0].SequenceEqual(new[] { 3024, 1964, 120 }) && m.Any(q => q[0] == 2880 && q[1] == 1800));
                 V("driver: sin duplicados y dentro del límite", m.Select(q => string.Join("x", q)).Distinct().Count() == m.Count && m.All(q => Driver.Cabe(q[0], q[1], q[2])));
                 bool r = false; try { Driver.Validar(7680, 4320, 240); } catch { r = true; } V("driver: rechaza modos imposibles", r);
+
+                string ci = Path.Combine(dir, "ci.inf"); File.WriteAllText(ci, "[Version]\r\nDriverVer = 12/03/2026,26.12.3.103\r\n", Encoding.Unicode); V("driver: versión del archivo", VersionDriver.Texto(VersionDriver.DeInf(ci)) == "26.12.3" && VersionDriver.Texto(new Version(11, 30, 4, 434)) == "24.12.24" && VersionDriver.DeInf(ci) > new Version(11, 30, 4, 434));
+                string xt = File.ReadAllText(x); V("driver: opciones de la versión nueva, una sola vez", new[] { "<AlphaCursorSupport>true<", "<CursorMaxX>128<", "<XorCursorSupportLevel>2<", "<ColourFormat>RGB<", "<D3D12SwapChain>false<" }.All(q => xt.Split(new[] { q }, StringSplitOptions.None).Length == 2)); Driver.CompletarArchivo(x); V("driver: completar dos veces no cambia nada", File.ReadAllText(x) == xt);
+                var fa = new Falso { Clave = "a", Nombre = "a", V = "30" }; var fb = new Falso { Clave = "b", Nombre = "b", V = "si" }; var cw = new CopiaAjustes(Path.Combine(dir, "ci-win.json")); cw.Aplicar(new[] { fa, fb }); cw.Aplicar(new[] { fa, fb }); bool ap = fa.V == "si" && cw.Tiene("a") && !cw.Tiene("b"); cw.Revertir(new[] { fa, fb }); V("windows: guarda, aplica y revierte", ap && fa.V == "30" && !cw.Hay);
+                cw.Aplicar(new[] { fa }); fa.V = "otro"; cw.Revertir(new[] { fa }); V("windows: respeta lo cambiado a mano", fa.V == "otro" && !cw.Hay);
+                V("sonido: el atajo recorre las tres opciones", Sonido.Siguiente(Sonido.Moonlight) == Sonido.Ambos && Sonido.Siguiente(Sonido.Ambos) == Sonido.Pc && Sonido.Siguiente(Sonido.Pc) == Sonido.Moonlight);
 
                 string exe = @"C:\X\Pkdor Streaming Menu.exe", conf = "encoder = nvenc\nglobal_prep_cmd = [{\"do\":\"\\\"C:\\\\V\\\\PantallaVirtual.exe\\\" iniciar\",\"undo\":\"\"},{\"do\":\"otro ] [\",\"undo\":\"\"}]\nupnp = enabled\n";
                 string c1 = Sunshine.Editar(conf, true, exe), c0 = Sunshine.Editar(c1, false, exe);

@@ -13,6 +13,7 @@
       <Border Margin="16,16,0,16" CornerRadius="18" Background="{StaticResource Cristal}" BorderBrush="{StaticResource Borde}" BorderThickness="1">
         <DockPanel Margin="12,20,12,12">
           <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,20"><Image x:Name="Logo" Width="52" Height="52" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold" Text="Pkdor&#10;Streaming Menu"/></StackPanel>
+          <Button x:Name="Salir" DockPanel.Dock="Bottom" Style="{StaticResource BotonMenu}" AutomationProperties.Name="Salir" ToolTip="Cierra la aplicación por completo. Sunshine y la pantalla virtual siguen funcionando."><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7E8;" FontFamily="{StaticResource Iconos}" FontSize="16" Width="30" VerticalAlignment="Center"/><TextBlock Text="Salir" Padding="0,0,0,3"/></StackPanel></Button>
           <ListBox x:Name="Menu" Background="Transparent" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource Menu}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"><ListBox.Template><ControlTemplate TargetType="ListBox"><ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></ControlTemplate></ListBox.Template></ListBox>
         </DockPanel>
       </Border>

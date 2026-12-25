@@ -82,6 +82,8 @@ namespace Pkdor
         public string ModoManual = "solo";     // solo | junto
         public bool BuscarAlAbrir = true;      // consultar GitHub al abrir la ventana
         public bool VersionesPrueba = false;
+        public bool WindowsAuto = false;       // ajustes de Windows solo durante la transmisión
+        public HashSet<string> WindowsSin = new HashSet<string>(); // los que no se aplican solos
 
         // La ventana comparte una sola copia para que un módulo no borre los ajustes de otro.
         static Ajustes comun; public static Ajustes Comun { get { return comun ?? (comun = Leer()); } }
@@ -105,6 +107,8 @@ namespace Pkdor
                     if (k == "hdr_manual") a.HdrManual = v == "1";
                     if (k == "buscar_al_abrir") a.BuscarAlAbrir = v == "1";
                     if (k == "versiones_prueba") a.VersionesPrueba = v == "1";
+                    if (k == "windows_auto") a.WindowsAuto = v == "1";
+                    if (k == "windows_sin") a.WindowsSin = new HashSet<string>(v.Split(',').Where(x => x != ""));
                     if (k == "modo_manual") a.ModoManual = v == "junto" ? "junto" : "solo";
                 }
             }
@@ -117,7 +121,8 @@ namespace Pkdor
             File.WriteAllLines(Rutas.Ajustes, new[] {
                 "solo_virtual=" + (SoloVirtual ? 1 : 0), "siempre_lista=" + (SiempreLista ? 1 : 0), "hdr=" + Hdr,
                 "ancho=" + Ancho, "alto=" + Alto, "hz=" + Hz, "hdr_manual=" + (HdrManual ? 1 : 0), "modo_manual=" + ModoManual,
-                "buscar_al_abrir=" + (BuscarAlAbrir ? 1 : 0), "versiones_prueba=" + (VersionesPrueba ? 1 : 0) });
+                "buscar_al_abrir=" + (BuscarAlAbrir ? 1 : 0), "versiones_prueba=" + (VersionesPrueba ? 1 : 0),
+                "windows_auto=" + (WindowsAuto ? 1 : 0), "windows_sin=" + string.Join(",", WindowsSin) });
         }
     }
 
@@ -125,7 +130,7 @@ namespace Pkdor
     public static class Driver
     {
         static Guid claseDisplay = new Guid("4d36e968-e325-11ce-bfc1-08002be10318");
-        const string HwId = @"Root\MttVDD";
+        public const string HwId = @"Root\MttVDD";
         const uint DIF_PROPERTYCHANGE = 0x12, DIF_REGISTERDEVICE = 0x19;
         public enum Situacion { NoInstalado, Desactivado, Activo, ConError }
 
@@ -185,10 +190,10 @@ namespace Pkdor
         // Copia a Windows el driver que acompaña al programa. Windows comprueba la firma y puede pedir confirmación.
         static void Agregar()
         {
-            if (EnWindows()) return;
+            if (!File.Exists(InfIncluido) && EnWindows()) return;
             if (!File.Exists(InfIncluido)) throw new Exception("Falta la carpeta \"driver\" junto al programa. Descomprime el .zip completo y vuelve a intentarlo.");
             Log.Escribir("Agregando el driver a Windows");
-            if (!Win.SetupCopyOEMInfW(InfIncluido, null, 1, 0, IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero))
+            if (!Win.SetupCopyOEMInfW(InfIncluido, null, 1, 0, IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero) && !EnWindows())
                 throw new Exception("Windows no aceptó el driver: " + new Win32Exception().Message);
         }
 
@@ -273,6 +278,21 @@ namespace Pkdor
 
         public static bool Tiene(string xml, int w, int h, int hz) { return Modos(xml).Any(m => m[0] == w && m[1] == h && m[2] == hz); }
 
+        // Opciones que piden las versiones nuevas del driver; la 24.12.24 las ignora. Sin ellas no habría cursor por hardware.
+        // Con D3D12 desactivado procesa la imagen por la misma vía que la versión anterior.
+        static readonly string[] Nuevas = { "cursor/AlphaCursorSupport=true", "cursor/CursorMaxX=128", "cursor/CursorMaxY=128", "cursor/XorCursorSupportLevel=2", "colour/ColourFormat=RGB", "iddcx/D3D12SwapChain=false" };
+        static bool Completar(XmlDocument doc)
+        {
+            bool cambio = false;
+            foreach (var t in Nuevas)
+            {
+                string g = t.Split('/')[0], k = t.Split('/')[1].Split('=')[0]; if (doc.SelectSingleNode("//" + k) != null) continue;
+                var p = doc.DocumentElement[g] ?? doc.DocumentElement.AppendChild(doc.CreateElement(g)); var e = doc.CreateElement(k); e.InnerText = t.Split('=')[1]; p.AppendChild(e); cambio = true;
+            }
+            return cambio;
+        }
+        public static void CompletarArchivo(string xml) { var doc = new XmlDocument(); doc.Load(xml); if (Completar(doc)) using (var x = XmlWriter.Create(xml, new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true })) doc.Save(x); }
+
         // Pone el modo pedido el primero (preferido) y conserva los demás tamaños.
         public static void EscribirModos(string xml, int w, int h, int hz)
         {
@@ -304,6 +324,7 @@ namespace Pkdor
                     raiz.AppendChild(e);
                 }
             }
+            Completar(doc);
             Directory.CreateDirectory(Path.GetDirectoryName(xml));
             using (var x = XmlWriter.Create(xml, new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true })) doc.Save(x);
         }
@@ -494,6 +515,16 @@ namespace Pkdor
             return t.P.Any(p => !EsVirtual(p, v) && p.target.targetAvailable != 0);
         }
 
+        // ---- Modo de proyectar (Windows + P)
+        public static int Conectadas() { return Consultar(Win.QDC_ALL_PATHS).P.Where(p => p.target.targetAvailable != 0).Select(p => p.target.adapterId.High + ":" + p.target.adapterId.Low + ":" + p.target.id).Distinct().Count(); }
+        public static Config Actual() { return Consultar(Win.QDC_ONLY_ACTIVE); }
+        public static void Proyectar(uint modo)
+        {
+            int e = Win.SetDisplayConfig(0, null, 0, null, Win.SDC_APPLY | modo); Log.Escribir("Proyectar " + modo + ": " + e);
+            if (e != 0) throw new Exception("Windows no pudo cambiar el modo de proyección: " + new Win32Exception(e).Message);
+        }
+        public static void Poner(Config c) { int e = Aplicar(c, Win.SDC_SAVE); Log.Escribir("Proyección anterior: " + e); if (e != 0) throw new Exception("No se pudo volver al modo anterior: " + new Win32Exception(e).Message); }
+
         // Vuelve a los monitores físicos. Devuelve false si no hay ninguno conectado.
         public static bool VolverAFisicos(Config guardada)
         {
@@ -569,7 +600,7 @@ namespace Pkdor
     // ------------------------------------------------------------- Operaciones
     public static class Operaciones
     {
-        static T Exclusivo<T>(Func<T> f)
+        public static T Exclusivo<T>(Func<T> f)
         {
             using (var m = new Mutex(false, "PkdorStreaming.Operacion"))
             {
@@ -579,7 +610,7 @@ namespace Pkdor
             }
         }
 
-        static void EsperarPantalla()
+        public static void EsperarPantalla()
         {
             for (int i = 0; i < 75; i++) { try { if (Pantallas.Presente()) { Thread.Sleep(500); return; } } catch (Win32Exception) { } Thread.Sleep(200); }
             throw new Exception("El driver arrancó, pero la pantalla virtual no apareció. Estado: " + Driver.Ver());
@@ -644,6 +675,7 @@ namespace Pkdor
 
         public static void Terminar()
         {
+            try { AjustesWindows.AlTerminar(); } catch (Exception e) { Log.Escribir("Ajustes de Windows: " + e.Message); }
             bool fisico = Exclusivo(() => { Log.Escribir("TERMINAR"); return TerminarInterno(); });
             if (!fisico) Process.Start(new ProcessStartInfo(Rutas.Exe, "regreso") { UseShellExecute = true });
         }

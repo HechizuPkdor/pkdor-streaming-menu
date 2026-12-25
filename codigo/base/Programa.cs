@@ -32,6 +32,7 @@ namespace Pkdor
                 if (orden == "regreso") return Regreso();
                 if (orden == "medir") return EnMedida();
                 if (orden == "bandeja") return EnBandeja(a.Length < 2);
+                if (orden == "sonido") return Sonido.Ejecutar();
 #if PRUEBA
                 if (orden == "prueba") return Pruebas.Ejecutar(a[1]);
                 if (orden == "prueba-basica") return PruebasBasicas.Ejecutar(a[1]);
@@ -55,6 +56,8 @@ namespace Pkdor
             Unica.Avisar(Unica.FinBandeja); Rutas.Migrar();
             // Restos de versiones anteriores: la clave recordada y la medición de red ya no se usan.
             foreach (var f in new[] { "acceso.bin", "conexion.json" }) try { File.Delete(System.IO.Path.Combine(Rutas.Datos, f)); } catch (Exception e) { Log.Escribir("Limpieza: " + e.Message); }
+            // Si el PC se apagó a mitad de una transmisión, los ajustes de Windows se quedaron puestos.
+            if (!Sesion.Viva) try { AjustesWindows.AlTerminar(); } catch (Exception e) { Log.Escribir("Ajustes de Windows: " + e.Message); }
             var app = new Application(); var v = new Ventana(); bool apagando = false; app.SessionEnding += (s, e) => apagando = true;
             Unica.Escuchar(Unica.Mostrar, () => v.W.Dispatcher.BeginInvoke(new Action(v.Traer)));
             app.Run(v.W);
@@ -71,7 +74,10 @@ namespace Pkdor
             var c = Ajustes.Leer();
             int w = Entorno("SUNSHINE_CLIENT_WIDTH", c.Ancho), h = Entorno("SUNSHINE_CLIENT_HEIGHT", c.Alto), hz = Entorno("SUNSHINE_CLIENT_FPS", c.Hz);
             bool hdr = c.Hdr == "si" || (c.Hdr == "auto" && Environment.GetEnvironmentVariable("SUNSHINE_CLIENT_HDR") == "true");
-            Operaciones.Iniciar(w, h, hz, hdr, c.SoloVirtual ? Modo.Solo : Modo.Principal, true);
+            try { Sonido.AlIniciar(); } catch (Exception e) { Log.Escribir("Sonido: " + e.Message); }
+            try { AjustesWindows.AlIniciar(); } catch (Exception e) { Log.Escribir("Ajustes de Windows: " + e.Message); }
+            // Si la pantalla falla, Iniciar ya lo registra; los ajustes de Windows se deshacen porque no habrá vigilante que lo haga.
+            try { Operaciones.Iniciar(w, h, hz, hdr, c.SoloVirtual ? Modo.Solo : Modo.Principal, true); } catch { AjustesWindows.AlTerminar(); throw; }
             return 0;
         }
 
@@ -98,10 +104,12 @@ namespace Pkdor
                 bool mio; try { mio = m.WaitOne(2000); } catch (AbandonedMutexException) { mio = true; }
                 if (!mio) return 0;
                 if (!Win.RegisterHotKey(IntPtr.Zero, 1, 1 | 2 | 4, 0x79)) Log.Escribir("No se pudo registrar el atajo de emergencia");
+                if (!Win.RegisterHotKey(IntPtr.Zero, 2, 1 | 2 | 4, 0x78)) Log.Escribir("No se pudo registrar el atajo de sonido");
                 Win.SetTimer(IntPtr.Zero, IntPtr.Zero, 3000, IntPtr.Zero);
                 int ausente = 0; MSG msg;
                 while (Win.GetMessageW(out msg, IntPtr.Zero, 0, 0) > 0)
                 {
+                    if (msg.message == 0x0312 && msg.wParam == (IntPtr)2) { try { Sonido.Elegir(Sonido.Siguiente(Sonido.Modo)); } catch (Exception e) { Log.Escribir("Sonido: " + e.Message); } continue; }
                     if (msg.message == 0x0312) { Log.Escribir("Atajo de emergencia"); Operaciones.Terminar(); return 0; }
                     if (msg.message != 0x0113) continue;
                     if (!File.Exists(Rutas.Estado)) return 0;

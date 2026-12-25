@@ -45,7 +45,7 @@ jobs:
             if ($f.Status -ne 'Valid') { throw "Firma no valida: $($_.Name)" }
           }
           $h = (Get-FileHash driver\MttVDD.inf).Hash
-          if ($h -ne '550D211FE481E74DFE3F9D724ED78BE48B3A9113405965D683D9373E8D672F5D') { throw 'MttVDD.inf ha cambiado: Windows rechazaria el driver.' }
+          if ($h -ne '2CB2BBF71A3174BC37E5E12BE245EB8B767B6B3AAC0AB2B36DA55CCC61F943B9') { throw 'MttVDD.inf ha cambiado: Windows rechazaria el driver.' }
 
       - name: Paquete
         run: |

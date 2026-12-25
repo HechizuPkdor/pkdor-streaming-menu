@@ -8,6 +8,8 @@ Asistente para configurar el streaming de juegos con [Sunshine](https://github.c
 
 - **Pantalla virtual.** Al conectarte, crea una pantalla con la resolución, los FPS y el HDR que pide Moonlight. Funciona con el monitor apagado y lo restaura al terminar.
 - **Juegos y tiendas.** Detecta los juegos de Steam, Xbox, GOG, Epic Games, Ubisoft y Riot, y las tiendas instaladas. Eliges cuáles aparecen en Moonlight, con su carátula. Al cerrar un juego, la transmisión termina sola.
+- **Sonido.** Elige si el sonido sale en Moonlight, en el PC o en los dos. Se cambia en vivo desde la ventana, el icono junto al reloj o **Ctrl + Alt + Mayús + F9**.
+- **Windows.** Evita que el PC se suspenda, ajusta energía, ratón y teclas especiales, y cambia el modo de proyectar. Todo se puede revertir, o aplicarse solo mientras dura la transmisión.
 - **Sunshine.** Empareja dispositivos con su PIN, bloquéalos o quítalos, activa o desactiva UPnP y ajusta el codificador (NVIDIA NVENC, AMD, Intel o procesador) sin abrir la web. Usa el mismo usuario y clave del panel.
 
 - **Rendimiento.** Muestra cuánta gráfica, procesador, codificador, memoria y red usa la transmisión, en vivo o durante una partida entera.
@@ -33,7 +35,9 @@ Avisa cuando hay una versión nueva en GitHub y la instala desde la propia aplic
 
 Haz la primera prueba con el monitor encendido. Guardar cambios reinicia Sunshine y corta cualquier transmisión en curso.
 
-Al cerrar la ventana, la aplicación sigue en segundo plano con un icono junto al reloj. Desde él puedes volver a abrirla, iniciar o detener Sunshine, o salir del todo.
+Al cerrar la ventana, la aplicación sigue en segundo plano con un icono junto al reloj. Desde él puedes volver a abrirla, cambiar el sonido, iniciar o detener Sunshine, o salir del todo. El botón **Salir** de la ventana la cierra sin dejar el icono.
+
+Para cambiar de versión el driver de pantalla, usa **Actualizar driver** en Pantalla virtual. Si la versión nueva no funciona, se repone la anterior.
 
 Si te quedas sin imagen con la pantalla virtual encendida, pulsa **Ctrl + Alt + Mayús + F10**.
 
@@ -51,6 +55,8 @@ Si te quedas sin imagen con la pantalla virtual encendida, pulsa **Ctrl + Alt + 
 | `C:\Program Files\Sunshine\config\sunshine.conf` | Añade su comando de inicio y fin de sesión |
 | `C:\Program Files\Sunshine\config\apps.json` | Lista de juegos y tiendas de Moonlight |
 
+El módulo Windows cambia opciones de tu usuario (plan de energía, ratón, teclas especiales, juego) y guarda los valores anteriores en `datos`.
+
 Antes de cada cambio guarda una copia en `datos\copias-de-seguridad`, junto al programa.
 
 ## Compilar
@@ -67,4 +73,4 @@ Para añadir un módulo, crea una clase que herede de `Modulo` en `codigo\modulo
 
 ## Créditos
 
-Incluye [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) 24.12.24, con licencia MIT. Su texto está en `driver\LICENCIA-driver.txt`.
+Incluye [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) 26.12.3, con licencia MIT. Su texto está en `driver\LICENCIA-driver.txt`.

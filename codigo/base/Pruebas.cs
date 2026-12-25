@@ -30,6 +30,14 @@ namespace Pkdor
                 V("sunshine.conf: sustituye a PantallaVirtual", !con.Contains("PantallaVirtual.exe") && con.Contains("Pkdor Streaming Menu.exe") && Sunshine.Editar(con, true, @"C:\X\Pkdor Streaming Menu.exe") == con);
                 V("sunshine.conf: conserva lo demás", con.Contains("encoder = nvenc") && con.Contains("nvenc_preset = 4") && !Sunshine.Editar(con, false, "").Contains("Pkdor"));
 
+                // Ajustes de Windows: se aplica cada uno, se comprueba y se deja como estaba
+                var orig = AjustesWindows.Todos.ToDictionary(q => q.Clave, q => q.Leer()); var cop = new CopiaAjustes(Path.Combine(dir, "windows.json"));
+                try { cop.Aplicar(AjustesWindows.Todos); foreach (var q in AjustesWindows.Todos) V("windows: aplica " + q.Clave + " (antes " + orig[q.Clave] + ")", !q.Disponible || q.Aplicado()); } finally { cop.Revertir(AjustesWindows.Todos); }
+                foreach (var q in AjustesWindows.Todos) V("windows: revierte " + q.Clave, q.Leer() == orig[q.Clave]); V("windows: la copia queda vacía", !cop.Hay);
+                V("proyectar: cuenta las pantallas (" + Pantallas.Conectadas() + ")", Pantallas.Conectadas() > 0);
+                var sal = Sonido.Salidas(); foreach (var q in sal) o.AppendLine("      " + (q.Virtual ? "[virtual] " : "[real] ") + q.Nombre); V("sonido: encuentra salidas", sal.Any(q => !q.Virtual)); o.AppendLine("--    sonido: transmitiendo = " + Sonido.Transmitiendo());
+                V("driver: en uso " + VersionDriver.Texto(VersionDriver.EnUso()) + ", incluido " + VersionDriver.Texto(VersionDriver.Incluida), VersionDriver.EnUso() != null && VersionDriver.Guardadas().Any(q => q.Key == VersionDriver.EnUso()));
+
                 // Juegos
                 string real = File.ReadAllText(Rutas.AppsJson); var filas = ModuloJuegos.CrearFilas(real);
                 foreach (var f in filas) o.AppendLine("      " + (f.Marcado ? "[x] " : "[ ] ") + f.Grupo + " | " + f.Nombre + " | " + (f.J == null ? "" : f.J.abrir + " " + f.J.argumentos) + (f.J != null && f.Miniatura == null ? "  SIN IMAGEN" : ""));
@@ -51,16 +59,16 @@ namespace Pkdor
                 // Imágenes de la ventana
                 foreach (var f in filas) f.Marcado = f.Estaba; System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext()); var ap = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var v = new Ventana(); var w = v.W;
                 w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -6000; w.Show();
-                ((ModuloJuegos)v.Modulos[2]).Poner(filas); int n = 0;
+                v.Modulos.OfType<ModuloJuegos>().First().Poner(filas); int n = 0;
                 foreach (var m in v.Modulos)
                 {
-                    if (m is ModuloSunshine) Ejemplo((ModuloSunshine)m); v.Ir(m); if (m is ModuloSunshine) Entera(m, dir); if (n == 2) { filas.First(q => q.Nombre == "PEAK").Marcado = true; filas.First(q => q.Nombre == "Among Us").Marcado = true; }
+                    if (m is ModuloSunshine) Ejemplo((ModuloSunshine)m); v.Ir(m); if (m is ModuloSunshine || m is ModuloWindows || m is ModuloSonido || m is ModuloPantalla) Entera(m, dir); if (m is ModuloJuegos) { filas.First(q => q.Nombre == "PEAK").Marcado = true; filas.First(q => q.Nombre == "Among Us").Marcado = true; }
                     w.UpdateLayout(); w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); Esperar(600);
                     var f = (FrameworkElement)w.Content; var g = new DrawingVisual(); using (var k = g.RenderOpen()) k.DrawRectangle(new VisualBrush(f), null, new Rect(0, 0, f.ActualWidth, f.ActualHeight));
                     Png(g, f.ActualWidth, f.ActualHeight, 1.3, Path.Combine(dir, "ventana" + n++ + ".png"));
                 }
                 // Rendimiento: lectura real y ejemplo de informe
-                var mr = (ModuloRendimiento)v.Modulos[4]; v.Ir(mr); Esperar(1800); using (var co = new Consumo()) { System.Threading.Thread.Sleep(2000); var mu = co.Tomar(); o.AppendLine("--    ahora: " + new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(mu)); mr.Pintar(mu); mr.PintarGrabacion(new Informe { fecha = "24/12/2026 21:00", minutos = 42, muestras = 1260, media = new Muestra { gpu = 3.1, cpu = 1.4, cod = 22, vram = 410, ram = 120, latencia = 0.9, red = 61, gpuTotal = 91 }, pico = new Muestra { gpu = 5.2, cpu = 2.6, cod = 31, vram = 440, ram = 128, latencia = 1.4, red = 80, gpuTotal = 99 } }, false); Entera(mr, dir); }
+                var mr = v.Modulos.OfType<ModuloRendimiento>().First(); v.Ir(mr); Esperar(1800); using (var co = new Consumo()) { System.Threading.Thread.Sleep(2000); var mu = co.Tomar(); o.AppendLine("--    ahora: " + new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(mu)); mr.Pintar(mu); mr.PintarGrabacion(new Informe { fecha = "24/12/2026 21:00", minutos = 42, muestras = 1260, media = new Muestra { gpu = 3.1, cpu = 1.4, cod = 22, vram = 410, ram = 120, latencia = 0.9, red = 61, gpuTotal = 91 }, pico = new Muestra { gpu = 5.2, cpu = 2.6, cod = 31, vram = 440, ram = 128, latencia = 1.4, red = 80, gpuTotal = 99 } }, false); Entera(mr, dir); }
                 // Parpadeo: la barra lateral no debe cambiar ni un píxel mientras la app trabaja
                 v.Ir(v.Modulos[0]); Esperar(900); var quieta = Lateral(w); double peor = 0; v.Hacer("Trabajando…", () => System.Threading.Thread.Sleep(900), "Listo.");
                 for (int k = 0; k < 14; k++) { Esperar(90); var ahora = Lateral(w); for (int z = 0; z < ahora.Length; z++) peor = Math.Max(peor, Math.Abs(ahora[z] - quieta[z])); }

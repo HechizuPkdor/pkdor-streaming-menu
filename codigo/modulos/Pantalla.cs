@@ -53,12 +53,29 @@ namespace Pkdor
             C<Button>("Activar").Click += (s, e) => V.Hacer("Activando el driver. La pantalla puede parpadear…", Operaciones.ActivarDriver, "Driver activado.");
             C<Button>("Restaurar").Click += (s, e) => V.Hacer("Volviendo a tu monitor…", Operaciones.Terminar, "Tu monitor está restaurado.");
             C<Button>("Encender").Click += (s, e) => Encender();
+            C<Button>("SubirDriver").Click += (s, e) => CambiarDriver(Driver.InfIncluido);
+            C<Button>("BajarDriver").Click += (s, e) => CambiarDriver(VersionDriver.Anterior(VersionDriver.EnUso()));
             C<Button>("Quitar").Content = "Quitar pantalla virtual";
             C<Button>("Quitar").Click += (s, e) =>
             {
                 if (!Dialogo.Preguntar(V.W, "Quitar pantalla virtual", "Se eliminará la pantalla virtual y se desconectará de Sunshine, que se reiniciará: cualquier transmisión en curso se cortará. El driver seguirá guardado en Windows y podrás activarla de nuevo.", "Quitar")) return;
                 V.Hacer("Quitando…", Operaciones.QuitarTodo, "Pantalla virtual eliminada.");
             };
+        }
+
+        void CambiarDriver(string inf)
+        {
+            string v = VersionDriver.Texto(VersionDriver.DeInf(inf));
+            if (!Dialogo.Preguntar(V.W, "Cambiar al driver " + v, "La pantalla virtual se apagará unos segundos. Si estás usando el PC a distancia, la imagen se congelará y puede que tengas que volver a conectarte. Si el driver no funciona, se repone solo el que tienes ahora.", "Cambiar")) return;
+            V.Hacer("Cambiando el driver. La pantalla puede parpadear…", () => VersionDriver.Cambiar(inf), "Driver " + v + " en uso.");
+        }
+
+        void PintarDriver(bool inst)
+        {
+            C<Border>("BloqueDriver").Visibility = inst ? Visibility.Visible : Visibility.Collapsed; if (!inst) return;
+            var uso = VersionDriver.EnUso(); var inc = VersionDriver.Incluida; bool sube = uso != null && inc != null && inc > uso;
+            C<TextBlock>("VersionDriver").Text = "En uso: versión " + VersionDriver.Texto(uso) + "." + (sube ? " Hay una más reciente, la " + VersionDriver.Texto(inc) + ", incluida con la aplicación." : "");
+            C<Button>("SubirDriver").Visibility = sube ? Visibility.Visible : Visibility.Collapsed; C<Button>("BajarDriver").Visibility = VersionDriver.Anterior(uso) != null ? Visibility.Visible : Visibility.Collapsed;
         }
 
         void Encender()
@@ -96,6 +113,7 @@ namespace Pkdor
             C<Button>("Restaurar").Visibility = v.Activa ? Visibility.Visible : Visibility.Collapsed;
             C<Border>("BloqueAuto").IsEnabled = inst && Sunshine.Existe; C<Border>("BloqueManual").IsEnabled = inst; C<Button>("Quitar").IsEnabled = inst;
             C<Button>("Encender").Content = v.Activa ? "Aplicar cambios" : "Encender";
+            PintarDriver(inst);
             C<CheckBox>("Auto").IsChecked = Sunshine.Conectado();
             C<TextBlock>("Anterior").Visibility = Sunshine.UsaVersionAnterior() ? Visibility.Visible : Visibility.Collapsed;
             string cf = Sunshine.Existe ? Sunshine.Conflicto() : "No encuentro Sunshine en este PC.";
