@@ -1,0 +1,50 @@
+<DockPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Margin="24,24,24,16">
+  <StackPanel DockPanel.Dock="Top">
+    <TextBlock Style="{StaticResource Pagina}" Text="Juegos y tiendas" Margin="0,0,0,4"/>
+    <TextBlock Style="{StaticResource Nota}" Text="Marca lo que quieres ver en Moonlight. Al cerrar un juego, la transmisión termina sola."/>
+    <DockPanel Margin="0,14,0,12">
+      <Button x:Name="Otro" DockPanel.Dock="Right" Content="Añadir programa…" Margin="8,0,0,0"/>
+      <Button x:Name="Buscar" DockPanel.Dock="Right" Content="Buscar de nuevo" Margin="8,0,0,0"/>
+      <Grid>
+        <TextBox x:Name="Filtro" Height="36" Padding="10,0" VerticalContentAlignment="Center" BorderBrush="#B9C0CA" AutomationProperties.Name="Filtrar por nombre"/>
+        <TextBlock x:Name="Pista" Text="Filtrar por nombre" Foreground="#6B7584" Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+      </Grid>
+    </DockPanel>
+  </StackPanel>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+    <Button x:Name="Guardar" DockPanel.Dock="Right" Style="{StaticResource Principal}" Content="Guardar en Moonlight"/>
+    <Button x:Name="Todos" DockPanel.Dock="Right" Content="Marcar todos los juegos" Margin="0,0,8,0"/>
+    <TextBlock x:Name="Cambios" VerticalAlignment="Center" TextWrapping="Wrap"/>
+  </DockPanel>
+  <Border Background="White" BorderBrush="#DDE1E7" BorderThickness="1" CornerRadius="8" Padding="4">
+    <Grid>
+      <ListBox x:Name="Lista" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel">
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="False"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="b" Background="Transparent" Padding="12,5" CornerRadius="5"><ContentPresenter/></Border>
+              <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#F1F4F9"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+          </Style>
+        </ListBox.ItemContainerStyle>
+        <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="12,14,0,4"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Carátula…" Height="30" Padding="10,0" VerticalAlignment="Center" Visibility="{Binding VerCaratula}" AutomationProperties.Name="{Binding NombreCaratula}"/>
+              <CheckBox IsChecked="{Binding Marcado, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0" AutomationProperties.Name="{Binding Nombre}">
+                <StackPanel Orientation="Horizontal" Margin="6,0,0,0">
+                  <Border Width="36" Height="54" CornerRadius="3" Background="#E3E7ED" Margin="0,0,12,0"><Image Source="{Binding Miniatura}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/></Border>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Nombre}" TextTrimming="CharacterEllipsis" MaxWidth="400"/>
+                    <TextBlock Text="{Binding Detalle}" Foreground="#5A6473" FontSize="12.5"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                  </StackPanel>
+                </StackPanel>
+              </CheckBox>
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock x:Name="Vacio" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#5A6473" Text="Ningún juego coincide con el filtro."/>
+    </Grid>
+  </Border>
+</DockPanel>

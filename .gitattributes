@@ -1,0 +1,4 @@
+* text=auto
+
+# El driver esta firmado: ni un byte puede cambiar
+driver/* -text

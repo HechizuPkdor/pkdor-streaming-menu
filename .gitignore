@@ -1,0 +1,6 @@
+# Datos personales del usuario: ajustes, registros, copias y caratulas
+/datos/
+
+# Resultado de compilar
+/*.exe
+/salida/
