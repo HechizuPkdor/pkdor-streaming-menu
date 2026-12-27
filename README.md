@@ -8,7 +8,7 @@ Asistente para configurar el streaming de juegos con [Sunshine](https://github.c
 
 - **Pantalla virtual.** Al conectarte, crea una pantalla con la resolución, los FPS y el HDR que pide Moonlight. Funciona con el monitor apagado y lo restaura al terminar.
 - **Juegos y tiendas.** Detecta los juegos de Steam, Xbox, GOG, Epic Games, Ubisoft y Riot, y las tiendas instaladas. Eliges cuáles aparecen en Moonlight, con su carátula. Al cerrar un juego, la transmisión termina sola.
-- **Sonido.** Elige si el sonido sale en Moonlight, en el PC o en los dos. Se cambia en vivo desde la ventana, el icono junto al reloj o **Ctrl + Alt + Mayús + F9**.
+- **Sonido.** Elige si el sonido sale en Moonlight, en el PC o en los dos. También cambia la salida de sonido de Windows. Todo en vivo desde la ventana, el icono junto al reloj o **Ctrl + Alt + Mayús + F9**.
 - **Windows.** Evita que el PC se suspenda, ajusta energía, ratón y teclas especiales, y cambia el modo de proyectar. Todo se puede revertir, o aplicarse solo mientras dura la transmisión.
 - **Sunshine.** Empareja dispositivos con su PIN, bloquéalos o quítalos, activa o desactiva UPnP y ajusta el codificador (NVIDIA NVENC, AMD, Intel o procesador) sin abrir la web. Usa el mismo usuario y clave del panel.
 

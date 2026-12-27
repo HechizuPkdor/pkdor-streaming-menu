@@ -5,3 +5,6 @@
 /*.exe
 /salida/
 /paquete/
+
+# Lo deja el actualizador al instalar una version
+/LEEME.txt

@@ -34,6 +34,7 @@ namespace Pkdor
                 if (orden == "bandeja") return EnBandeja(a.Length < 2);
                 if (orden == "sonido") return Sonido.Ejecutar();
 #if PRUEBA
+                if (orden == "prueba-salida") { Sonido.ElegirSalida(a[1]); return 0; }
                 if (orden == "prueba") return Pruebas.Ejecutar(a[1]);
                 if (orden == "prueba-basica") return PruebasBasicas.Ejecutar(a[1]);
 #endif

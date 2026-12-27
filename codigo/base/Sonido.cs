@@ -38,6 +38,11 @@ namespace Pkdor
     [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IVolumenSesion { [PreserveSig] int Poner(float v, ref Guid g); [PreserveSig] int Ver(out float v); [PreserveSig] int Silenciar(int m, ref Guid g); [PreserveSig] int Silenciada(out int m); }
 
+    // Interfaz con la que Windows cambia la salida predeterminada; es la misma que usa Sunshine.
+    [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class PoliticaAudio { }
+    [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPoliticaAudio { int a(); int b(); int c(); int d(); int e(); int f(); int g(); int h(); int i(); int j(); [PreserveSig] int Predeterminar([MarshalAs(UnmanagedType.LPWStr)] string id, int papel); }
+
     public class SalidaAudio { public string Id, Nombre; public bool Virtual; }
 
     public static class Sonido
@@ -66,21 +71,66 @@ namespace Pkdor
             }
         }
         public static string Modo { get { string m = Leer("modo"); return Modos.Contains(m) ? m : Moonlight; } }
-        // Vacío: la salida que tenía Windows antes de empezar la transmisión.
+        // La salida de Windows en este PC, que es también a la que se copia el sonido.
         public static string SalidaElegida { get { return Leer("salida"); } }
 
         public static void Elegir(string modo) { if (modo != Modo) { Guardar("modo", modo); Log.Escribir("Sonido: " + Nombre(modo)); } Atender(); }
-        public static void ElegirSalida(string id) { Guardar("salida", id); Atender(); }
+
+        // Cambia la salida de Windows. Durante una transmisión la ocupa el altavoz virtual de Sunshine: se copia ya a la nueva y Windows la recibe al terminar.
+        public static void ElegirSalida(string id)
+        {
+            var s = Salidas().FirstOrDefault(x => x.Id == id && !x.Virtual); if (s == null) throw new Exception("Esa salida ya no está conectada.");
+            var pre = Salidas().FirstOrDefault(x => x.Id == IdPredeterminada()); bool ocupada = pre != null && pre.Virtual && Transmitiendo();
+            Guardar("pendiente", ocupada ? id : ""); if (!ocupada) Predeterminar(id); Guardar("salida", id); Log.Escribir("Salida de Windows: " + s.Nombre + (ocupada ? ", al terminar la transmisión" : "")); Atender();
+        }
+        static void Predeterminar(string id)
+        {
+            object p = new PoliticaAudio(); try { for (int papel = 0; papel < 3; papel++) if (((IPoliticaAudio)p).Predeterminar(id, papel) != 0) throw new Exception("Windows no pudo cambiar la salida de sonido."); } finally { Soltar(p); }
+        }
+        // Mantiene al día la salida de este PC, también si se cambia desde Windows.
+        static void Seguir()
+        {
+            string id = IdPredeterminada(); if (id == null) return; string pen = Leer("pendiente"); if (id == vista && pen == "") return;
+            var s = Salidas(); if (!s.Any(x => x.Id == id && !x.Virtual)) { vista = id; return; }
+            if (pen != "" && s.Any(x => x.Id == pen)) { if (pen != id) { Predeterminar(pen); Log.Escribir("Salida de Windows cambiada al terminar la transmisión"); } Guardar("pendiente", ""); id = pen; }
+            if (Leer("previa") != id) Guardar("previa", id);
+            // Si la elegida solo está desenchufada, se conserva para cuando vuelva.
+            string el = SalidaElegida; if (el != id && pen == "" && s.Any(x => x.Id == el)) Guardar("salida", id); vista = id;
+        }
         static void Atender() { if (EnMarcha) Unica.Avisar(Cambio); else if (HaceFalta && Transmitiendo()) Lanzar(); }
 
         static bool HaceFalta { get { return Modo != Moonlight || File.Exists(Marca); } }
         static bool EnMarcha { get { Mutex m; if (!System.Threading.Mutex.TryOpenExisting(Mutex, out m)) return false; m.Dispose(); return true; } }
         static void Lanzar() { Process.Start(new ProcessStartInfo(Rutas.Exe, "sonido") { UseShellExecute = true }); }
 
+        // Por si Sunshine no avisa a la aplicación al empezar: lo llaman cada pocos segundos la ventana y el icono junto al reloj.
+        static string vista;
+        public static void Vigilar()
+        {
+            try
+            {
+                Seguir(); // al transmitir, Sunshine cambia la salida por su altavoz virtual
+                if (HaceFalta && !EnMarcha && Transmitiendo()) { Log.Escribir("Sonido: transmisión detectada"); Lanzar(); }
+            }
+            catch (Exception e) { Log.Escribir("Sonido: " + e.Message); }
+        }
+
+        // Qué está pasando de verdad, para la ventana y el registro.
+        public static string Situacion(List<SalidaAudio> s, bool activa)
+        {
+            string m = Modo; if (!activa) return "No hay ninguna transmisión en curso. Se aplicará en la próxima.";
+            var pre = s.FirstOrDefault(x => x.Id == IdPredeterminada()); var dest = s.FirstOrDefault(x => x.Id == Destino(s));
+            if (pre != null && !pre.Virtual) return m == Moonlight ? "Sunshine no usa un altavoz virtual, así que también suena en " + pre.Nombre + "." : "Suena en " + pre.Nombre + ".";
+            if (m == Moonlight) return "Transmitiendo. Este PC está en silencio.";
+            if (dest == null) return "Este PC no tiene altavoces ni auriculares conectados. Si el sonido salía por el monitor, al apagarlo desaparece: conecta otra salida.";
+            if (SalidaElegida != "" && dest.Id != SalidaElegida) return "La salida que elegiste no está conectada. Suena en " + dest.Nombre + ".";
+            return "Suena en " + dest.Nombre + ".";
+        }
+
         // Al empezar una transmisión, antes de que Sunshine cambie la salida.
         public static void AlIniciar()
         {
-            var d = Salidas().FirstOrDefault(s => s.Id == IdPredeterminada()); if (d != null && !d.Virtual) Guardar("previa", d.Id);
+            Seguir();
             if (HaceFalta && !EnMarcha) Lanzar();
         }
 
@@ -118,6 +168,8 @@ namespace Pkdor
         {
             var en = Enumerador(); IDispAudio d; string id = null; if (en.Predeterminado(0, 0, out d) == 0) d.Id(out id); Soltar(d); Soltar(en); return id;
         }
+        // La que se ve en la ventana: la de Windows o, mientras la ocupa el altavoz virtual, a la que se copia.
+        public static string SalidaActual(List<SalidaAudio> s) { string id = IdPredeterminada(); return s.Any(x => x.Id == id && !x.Virtual) ? id : Destino(s); }
         static string Destino(List<SalidaAudio> s)
         {
             foreach (var id in new[] { SalidaElegida, Leer("previa") }) if (id != "" && s.Any(x => x.Id == id && !x.Virtual)) return id;
@@ -171,18 +223,19 @@ namespace Pkdor
 
         static void Bucle()
         {
-            Espejo espejo = null; string clave = null, error = null; var visto = Stopwatch.StartNew(); var reintento = Stopwatch.StartNew(); bool hubo = false;
+            Espejo espejo = null; string clave = null, error = null, situ = null; var visto = Stopwatch.StartNew(); var reintento = Stopwatch.StartNew(); bool hubo = false;
             using (var cambio = new EventWaitHandle(false, EventResetMode.AutoReset, Cambio))
                 try
                 {
                     while (true)
                     {
-                        string modo = Modo; var s = Salidas(); string pre = IdPredeterminada(); bool activa = SesionesDeSunshine(s.Select(x => x.Id), null) > 0; if (activa) { visto.Restart(); hubo = true; }
+                        Seguir(); string modo = Modo; var s = Salidas(); string pre = IdPredeterminada(); bool activa = SesionesDeSunshine(s.Select(x => x.Id), null) > 0; if (activa) { visto.Restart(); hubo = true; }
                         PonerSilencio(s, modo == Pc);
                         if (modo == Moonlight && !File.Exists(Marca)) return;
                         // Entre una conexión y otra la partida puede seguir abierta: mientras tanto, se espera.
                         if (visto.Elapsed.TotalSeconds > (hubo ? 15 : 90) && !Sesion.Viva) return;
 
+                        string si = Situacion(s, activa); if (si != situ) { situ = si; Log.Escribir("Sonido (" + Nombre(modo).ToLowerInvariant() + "): " + si); }
                         string dest = Destino(s); bool copiar = activa && modo != Moonlight && dest != null && s.Any(x => x.Id == pre && x.Virtual); string k = copiar ? pre + ">" + dest : null;
                         if (espejo != null && (espejo.Error != null || k != clave)) { if (espejo.Error != null && espejo.Error != error) { error = espejo.Error; Log.Escribir("Copia de sonido: " + error); } espejo.Dispose(); espejo = null; reintento.Restart(); }
                         if (k != null && espejo == null && (k != clave || reintento.ElapsedMilliseconds > 2000)) { if (k != clave) Log.Escribir("Copiando el sonido a " + s.First(x => x.Id == dest).Nombre); espejo = new Espejo(pre, dest); }

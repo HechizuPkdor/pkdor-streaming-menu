@@ -87,6 +87,7 @@ namespace Pkdor
             W.SourceInitialized += (s, e) => BarraOscura();
             // Las luces solo se mueven con la ventana en uso: no gastan nada mientras juegas.
             W.Activated += (s, e) => Luces(true); W.Deactivated += (s, e) => Luces(false);
+            int mirando = 0; var sonido = new System.Threading.Timer(_ => { if (Interlocked.Exchange(ref mirando, 1) == 1) return; try { Sonido.Vigilar(); } finally { mirando = 0; } }, null, 3000, 3000); W.Closed += (s, e) => sonido.Dispose();
             reloj.Interval = TimeSpan.FromSeconds(2); reloj.Tick += (s, e) => { if (!ocupado && actual != null && W.WindowState != WindowState.Minimized) actual.Refrescar(); }; reloj.Start();
         }
 

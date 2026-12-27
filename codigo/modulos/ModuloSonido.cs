@@ -13,7 +13,7 @@ namespace Pkdor
         public override string Icono { get { return "\uE767"; } }
         public override string Descripcion { get { return "Elige si el sonido sale en Moonlight, en este PC o en los dos."; } }
         public override string Resumen() { return "Ahora: " + Sonido.Nombre(Sonido.Modo).ToLowerInvariant() + "."; }
-        readonly Dictionary<string, RadioButton> modos = new Dictionary<string, RadioButton>(); ComboBox salida; TextBlock estado; bool leyendo; string firma;
+        readonly Dictionary<string, RadioButton> modos = new Dictionary<string, RadioButton>(); ComboBox salida; TextBlock estado; bool leyendo; string firma, situ = "";
 
         static Border Bloque(params UIElement[] h) { var s = new StackPanel(); foreach (var x in h) s.Children.Add(x); return new Border { Style = Estilo("Bloque"), Child = s }; }
         static TextBlock Titulo(string t) { return new TextBlock { Text = t, Style = Estilo("Titulo") }; }
@@ -31,9 +31,9 @@ namespace Pkdor
             }
             p.Children.Add(new Border { Style = Estilo("Bloque"), Child = b });
 
-            salida = new ComboBox { Margin = new Thickness(0, 12, 0, 0) }; System.Windows.Automation.AutomationProperties.SetName(salida, "Salida de este PC");
-            salida.SelectionChanged += (s, e) => { if (leyendo || salida.SelectedItem == null) return; string id = (string)((ComboBoxItem)salida.SelectedItem).Tag; V.Hacer("Cambiando la salida…", () => Sonido.ElegirSalida(id), "Salida guardada."); };
-            p.Children.Add(Bloque(Titulo("Altavoces o auriculares de este PC"), salida, Nota("Se usa cuando el sonido sale aquí.")));
+            salida = new ComboBox { Margin = new Thickness(0, 12, 0, 0) }; System.Windows.Automation.AutomationProperties.SetName(salida, "Salida de sonido de Windows");
+            salida.SelectionChanged += (s, e) => { if (leyendo || salida.SelectedItem == null) return; var it = (ComboBoxItem)salida.SelectedItem; string id = (string)it.Tag, n = (string)it.Content; firma = null; V.Hacer("Cambiando la salida…", () => Sonido.ElegirSalida(id), "Este PC suena por " + n + "."); };
+            p.Children.Add(Bloque(Titulo("Salida de sonido de Windows"), salida, Nota("Es la misma que en la configuración de Windows. Si la cambias durante una transmisión, el sonido de este PC pasa a ella al momento.")));
             p.Children.Add(Bloque(Titulo("Cambiar sin salir del juego"), new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Text = "Durante una transmisión, pulsa Ctrl + Alt + Mayús + F9 para pasar de una opción a la siguiente. También puedes hacerlo desde el icono junto al reloj." }));
             return new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         }
@@ -42,17 +42,16 @@ namespace Pkdor
         public override async void Refrescar()
         {
             if (viendo) return; viendo = true; var v = Vista; List<SalidaAudio> l = null; bool activa = false;
-            try { await Ventana.EnHilo(() => { l = Sonido.Salidas(); activa = Sonido.Transmitiendo(); }); } catch (Exception e) { Log.Escribir("Sonido: " + e.Message); }
+            try { await Ventana.EnHilo(() => { l = Sonido.Salidas(); activa = Sonido.Transmitiendo(); situ = Sonido.Situacion(l, activa); }); } catch (Exception e) { Log.Escribir("Sonido: " + e.Message); }
             viendo = false; if (l != null) Pintar(l, activa);
         }
 
         public void Pintar(List<SalidaAudio> l, bool activa)
         {
-            string m = Sonido.Modo; modos[m].IsChecked = true; estado.Text = activa ? "Hay una transmisión en curso: el cambio se oye al momento, sin cortarla." : "Se aplicará en la próxima transmisión.";
-            var reales = l.Where(x => !x.Virtual).ToList(); string el = Sonido.SalidaElegida, f = el + "|" + string.Join("|", reales.Select(x => x.Id + x.Nombre)); if (f == firma || salida.IsDropDownOpen) return; firma = f;
-            leyendo = true; salida.Items.Clear(); salida.Items.Add(new ComboBoxItem { Content = "La que usa Windows normalmente", Tag = "" }); foreach (var x in reales) salida.Items.Add(new ComboBoxItem { Content = x.Nombre, Tag = x.Id });
-            if (el != "" && reales.All(x => x.Id != el)) salida.Items.Add(new ComboBoxItem { Content = "La elegida no está conectada", Tag = el });
-            salida.SelectedItem = salida.Items.Cast<ComboBoxItem>().First(x => (string)x.Tag == el); leyendo = false;
+            string m = Sonido.Modo; modos[m].IsChecked = true; estado.Text = situ;
+            var reales = l.Where(x => !x.Virtual).ToList(); string el = Sonido.SalidaActual(l), f = el + "|" + string.Join("|", reales.Select(x => x.Id + x.Nombre)); if (f == firma || salida.IsDropDownOpen) return; firma = f;
+            leyendo = true; salida.Items.Clear(); foreach (var x in reales) salida.Items.Add(new ComboBoxItem { Content = x.Nombre, Tag = x.Id });
+            salida.SelectedItem = salida.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string)x.Tag == el); leyendo = false;
         }
     }
 }
