@@ -25,6 +25,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # toda la historia, para la revisión de privacidad
+
+      - name: Privacidad
+        run: |
+          .\codigo\seguridad\revisar.ps1 -Modo Historial
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\codigo\seguridad\probar.ps1
+          exit $LASTEXITCODE
 
       - name: Comprobaciones
         run: |

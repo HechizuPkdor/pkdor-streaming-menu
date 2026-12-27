@@ -10,6 +10,9 @@ try {
     Copy-Item "$raiz\driver" $carpeta.FullName -Recurse
     # Sin la imagen del principio, que en texto plano no se ve.
     [IO.File]::WriteAllText("$($carpeta.FullName)\LEEME.txt", ([IO.File]::ReadAllText("$raiz\README.md") -replace '^<img[^>]*>\s*', ''), (New-Object Text.UTF8Encoding($true)))
+    # Nada se comparte sin pasar la revision de privacidad.
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\seguridad\revisar.ps1" -Modo Paquete -Ruta $tmp | Write-Host
+    if ($LASTEXITCODE) { throw "El paquete no ha pasado la revision de privacidad." }
     New-Item -ItemType Directory -Force "$raiz\salida" | Out-Null
     $zip = "$raiz\salida\Pkdor-Streaming-Menu-$Version.zip"
     if (Test-Path $zip) { throw "Ya existe $zip" }

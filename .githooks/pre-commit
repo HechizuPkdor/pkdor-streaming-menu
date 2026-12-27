@@ -1,0 +1,3 @@
+#!/bin/sh
+# Bloquea si hay datos privados o claves.
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File codigo/seguridad/revisar.ps1 -Modo Preparado

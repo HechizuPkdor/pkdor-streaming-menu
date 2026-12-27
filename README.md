@@ -71,6 +71,16 @@ Las versiones 0.x son de desarrollo; la 1.0 será la primera versión final. El 
 
 Para añadir un módulo, crea una clase que herede de `Modulo` en `codigo\modulos` y agrégala a la lista de `codigo\base\Ventana.cs`.
 
+## Privacidad del código
+
+Antes de cada commit, cada subida y cada paquete se comprueba que no vayan claves, correos, direcciones IP, nombres de usuario ni nombres de PC. Si aparece algo, se bloquea. Actívalo una vez en cada PC desde el que subas código:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File codigo\seguridad\activar.ps1
+```
+
+Crea `datos\privado.txt`, que no se sube: apunta ahí tu nombre, correos, dominios y PC. Las imágenes y binarios nuevos se bloquean hasta añadir su huella a `codigo\seguridad\binarios.txt`. `codigo\seguridad\publicar.ps1` publica una versión solo si pasa todas las comprobaciones.
+
 ## Créditos
 
 Incluye [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) 26.12.3, con licencia MIT. Su texto está en `driver\LICENCIA-driver.txt`.

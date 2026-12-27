@@ -1,0 +1,10 @@
+# Imágenes y binarios revisados a mano, por su huella SHA-256. Cualquier otro se bloquea.
+829165a419c345491f387fb5fbac4fbdb02215ee83d5a9aefed4d1877afbc9c0  codigo/logo/logo.ico
+5540ac7faeb57d7a8804e9b88a30a4aaab3335a5e41fa5486737e0a29591a97d  codigo/logo/logo.png
+c2285c867ddc9b88f43b4f8fa2c77a9eec66207166c1217b37353a2ccd62ac03  driver/LICENCIA-driver.txt
+08a0093fc9b2e32b287a6f8a77ca4de0a31830d29fc33d2b13a918dc859468f6  driver/MttVDD.cat
+ee3501e3120210e16cf198b57cac55b23f4ad41a58f597199d99c47d6a5f5ac8  driver/MttVDD.cat
+b0e39e6ea01171f1dca7b047d09100400f40883ce6a4fe1b37eb80ac095d7828  driver/MttVDD.dll
+c9ca837f57a98fbd43bc416a7f535a95843626e7759eaf85cf0cd7ce334dbb05  driver/MttVDD.dll
+2cb2bbf71a3174bc37e5e12be245eb8b767b6b3aac0ab2b36da55ccc61f943b9  driver/MttVDD.inf
+550d211fe481e74dfe3f9d724ed78be48b3a9113405965d683d9373e8d672f5d  driver/MttVDD.inf
