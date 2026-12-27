@@ -84,6 +84,9 @@ namespace Pkdor
         public bool VersionesPrueba = false;
         public bool WindowsAuto = false;       // ajustes de Windows solo durante la transmisión
         public HashSet<string> WindowsSin = new HashSet<string>(); // los que no se aplican solos
+        public bool MenuJuego = true;          // menú sobre el juego durante la transmisión
+        public string MenuMando = "select_r3"; // combinación del mando que lo abre
+        public int SuspenderTras = 0;          // minutos tras terminar la transmisión; 0 = nunca
 
         // La ventana comparte una sola copia para que un módulo no borre los ajustes de otro.
         static Ajustes comun; public static Ajustes Comun { get { return comun ?? (comun = Leer()); } }
@@ -110,6 +113,9 @@ namespace Pkdor
                     if (k == "windows_auto") a.WindowsAuto = v == "1";
                     if (k == "windows_sin") a.WindowsSin = new HashSet<string>(v.Split(',').Where(x => x != ""));
                     if (k == "modo_manual") a.ModoManual = v == "junto" ? "junto" : "solo";
+                    if (k == "menu_juego") a.MenuJuego = v == "1";
+                    if (k == "menu_mando" && Combinacion.Claves.Contains(v)) a.MenuMando = v;
+                    if (k == "suspender_tras" && int.TryParse(v, out n) && n >= 0) a.SuspenderTras = n;
                 }
             }
             catch (Exception e) { Log.Escribir("No se pudieron leer los ajustes: " + e.Message); }
@@ -122,7 +128,8 @@ namespace Pkdor
                 "solo_virtual=" + (SoloVirtual ? 1 : 0), "siempre_lista=" + (SiempreLista ? 1 : 0), "hdr=" + Hdr,
                 "ancho=" + Ancho, "alto=" + Alto, "hz=" + Hz, "hdr_manual=" + (HdrManual ? 1 : 0), "modo_manual=" + ModoManual,
                 "buscar_al_abrir=" + (BuscarAlAbrir ? 1 : 0), "versiones_prueba=" + (VersionesPrueba ? 1 : 0),
-                "windows_auto=" + (WindowsAuto ? 1 : 0), "windows_sin=" + string.Join(",", WindowsSin) });
+                "windows_auto=" + (WindowsAuto ? 1 : 0), "windows_sin=" + string.Join(",", WindowsSin),
+                "menu_juego=" + (MenuJuego ? 1 : 0), "menu_mando=" + MenuMando, "suspender_tras=" + SuspenderTras });
         }
     }
 

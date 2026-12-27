@@ -74,6 +74,18 @@ namespace Pkdor
                 File.WriteAllText(Path.Combine(or, "Pkdor Lanzador.exe"), "roto"); File.WriteAllText(Path.Combine(or, "Pkdor Streaming Menu.exe"), "roto!"); bool volvio = false; using (File.Open(Path.Combine(de, "Pkdor Streaming Menu.exe"), FileMode.Open, FileAccess.Read, FileShare.Read)) try { Actualizador.Reemplazar(Path.Combine(ac, "o"), de, an); } catch { volvio = true; }
                 V("versiones: si falla, vuelve a la anterior", volvio && File.ReadAllText(Path.Combine(de, "Pkdor Streaming Menu.exe")) == "nuevo" && File.ReadAllText(Path.Combine(de, "Pkdor Lanzador.exe")) == "nuevo");
 
+                // Menú del juego y suspensión
+                var le = new LectorMando(); Boton cm = Combinacion.Botones("select_r3"); Func<Boton, bool, long, string> pa = (b, me, ms) => le.Paso(b, cm, me, ms);
+                V("mando: hay que mantener la combinación", pa(cm, false, 0) == null && pa(cm, false, 300) == null && pa(Boton.Nada, false, 400) == null && pa(cm, false, 500) == null && pa(cm, false, 1000) == null && pa(cm, false, 1100) == "abrir");
+                V("mando: no se cierra sin soltar", pa(cm, true, 1200) == null && pa(cm, true, 3000) == null && pa(Boton.Nada, true, 3100) == null);
+                V("mando: se mueve y repite", pa(Boton.Abajo, true, 3200) == "abajo" && pa(Boton.Abajo, true, 3300) == null && pa(Boton.Abajo, true, 3600) == "abajo" && pa(Boton.Abajo, true, 3650) == null && pa(Boton.Abajo, true, 3730) == "abajo");
+                V("mando: elige al soltar", pa(Boton.Aceptar, true, 4000) == null && pa(Boton.Nada, true, 4100) == "aceptar" && pa(Boton.Volver, true, 4200) == null && pa(Boton.Nada, true, 4300) == "volver");
+                V("mando: otros botones a la vez no abren", pa(cm | Boton.Aceptar, false, 5000) == null && pa(cm | Boton.Aceptar, false, 6000) == null);
+                V("mando: Xbox", Mandos.DeXbox(0x0020 | 0x0080, 0) == cm && Mandos.DeXbox(0x1000, 0) == Boton.Aceptar && Mandos.DeXbox(0, -30000) == Boton.Abajo);
+                var ps = new byte[] { 1, 128, 128, 128, 128, 8, 0x90, 0, 0, 0 }; V("mando: PlayStation", Mandos.DePlayStation(ps, 0, 10) == cm && Mandos.DePlayStation(new byte[] { 1, 128, 128, 128, 128, 0x28, 0, 0, 0, 0 }, 0, 10) == Boton.Aceptar && Mandos.DePlayStation(new byte[] { 1, 128, 128, 128, 128, 4, 0, 0, 0, 0 }, 0, 10) == Boton.Abajo && Mandos.DePlayStation(new byte[] { 1, 128, 128, 128, 128, 8, 0, 0, 0, 0 }, 0, 10) == Boton.Nada);
+                var es = new EsperaSuspension(300, 77, 100); V("suspensión: cuenta, espera a las descargas y se cancela", es.Faltan(77, false, 100) == 300 && es.Faltan(77, false, 340) == 60 && es.Faltan(77, true, 350) == 300 && es.Faltan(77, false, 650) == 0 && es.Faltan(78, false, 651) == -1);
+                var rq = Energia.Revisar(); foreach (var q in rq) o.AppendLine("      " + (q.Bien ? "[bien] " : "[falta] ") + q.Nombre + ": " + q.Texto); V("suspensión: la revisión responde", rq.Count >= 3);
+
                 new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var v = new Ventana(); V("la ventana y todos los módulos cargan", v.Modulos.Count > 0 && v.Modulos.All(q => q.Vista != null && q.Nombre != ""));
             }
             catch (Exception e) { o.AppendLine("EXCEPCIÓN " + e); mal++; }

@@ -33,6 +33,7 @@ namespace Pkdor
                 if (orden == "medir") return EnMedida();
                 if (orden == "bandeja") return EnBandeja(a.Length < 2);
                 if (orden == "sonido") return Sonido.Ejecutar();
+                if (orden == "compania") return EnCompania();
 #if PRUEBA
                 if (orden == "prueba-salida") { Sonido.ElegirSalida(a[1]); return 0; }
                 if (orden == "prueba") return Pruebas.Ejecutar(a[1]);
@@ -49,6 +50,9 @@ namespace Pkdor
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static int EnBandeja(bool avisar) { return Bandeja.Ejecutar(avisar); }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static int EnCompania() { return Compania.Ejecutar(); }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static int Abrir(bool esperar)
@@ -76,6 +80,7 @@ namespace Pkdor
             int w = Entorno("SUNSHINE_CLIENT_WIDTH", c.Ancho), h = Entorno("SUNSHINE_CLIENT_HEIGHT", c.Alto), hz = Entorno("SUNSHINE_CLIENT_FPS", c.Hz);
             bool hdr = c.Hdr == "si" || (c.Hdr == "auto" && Environment.GetEnvironmentVariable("SUNSHINE_CLIENT_HDR") == "true");
             try { Sonido.AlIniciar(); } catch (Exception e) { Log.Escribir("Sonido: " + e.Message); }
+            try { Compania.AlIniciar(); } catch (Exception e) { Log.Escribir("Menú del juego: " + e.Message); }
             try { AjustesWindows.AlIniciar(); } catch (Exception e) { Log.Escribir("Ajustes de Windows: " + e.Message); }
             // Si la pantalla falla, Iniciar ya lo registra; los ajustes de Windows se deshacen porque no habrá vigilante que lo haga.
             try { Operaciones.Iniciar(w, h, hz, hdr, c.SoloVirtual ? Modo.Solo : Modo.Principal, true); } catch { AjustesWindows.AlTerminar(); throw; }

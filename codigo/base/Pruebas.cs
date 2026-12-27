@@ -62,7 +62,7 @@ namespace Pkdor
                 v.Modulos.OfType<ModuloJuegos>().First().Poner(filas); int n = 0;
                 foreach (var m in v.Modulos)
                 {
-                    if (m is ModuloSunshine) Ejemplo((ModuloSunshine)m); v.Ir(m); if (m is ModuloSunshine || m is ModuloWindows || m is ModuloSonido || m is ModuloPantalla) Entera(m, dir); if (m is ModuloJuegos) { filas.First(q => q.Nombre == "PEAK").Marcado = true; filas.First(q => q.Nombre == "Among Us").Marcado = true; }
+                    if (m is ModuloSunshine) Ejemplo((ModuloSunshine)m); v.Ir(m); if (m is ModuloSuspension) Esperar(1500); if (m is ModuloSuspension || m is ModuloSunshine || m is ModuloWindows || m is ModuloSonido || m is ModuloPantalla) Entera(m, dir); if (m is ModuloJuegos) { filas.First(q => q.Nombre == "PEAK").Marcado = true; filas.First(q => q.Nombre == "Among Us").Marcado = true; }
                     w.UpdateLayout(); w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); Esperar(600);
                     var f = (FrameworkElement)w.Content; var g = new DrawingVisual(); using (var k = g.RenderOpen()) k.DrawRectangle(new VisualBrush(f), null, new Rect(0, 0, f.ActualWidth, f.ActualHeight));
                     Png(g, f.ActualWidth, f.ActualHeight, 1.3, Path.Combine(dir, "ventana" + n++ + ".png"));

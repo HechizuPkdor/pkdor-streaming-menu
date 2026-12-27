@@ -138,7 +138,7 @@ namespace Pkdor
         public static readonly List<AjusteWindows> Todos = new List<AjusteWindows>
         {
             new AjustePlan { Clave = "plan", Nombre = "Plan de energía de alto rendimiento", Nota = "Evita bajones de velocidad del procesador. Gasta algo más de luz." },
-            new AjusteEnergia { Clave = "suspension", Nombre = "No suspender ni hibernar el PC", Nota = "Si se suspende, pierdes la conexión y no podrás volver a entrar.", Grupo = Dormir, Valores = new[] { new Guid("29f6c1db-86da-48c5-9fdb-f2b67b1f44da"), new Guid("9d7815a6-7ee4-497e-8888-515a05f02364") } },
+            new AjusteEnergia { Clave = "suspension", Nombre = "No suspender ni hibernar el PC", Nota = "Si se suspende, pierdes la conexión hasta que lo despiertes.", Grupo = Dormir, Valores = new[] { new Guid("29f6c1db-86da-48c5-9fdb-f2b67b1f44da"), new Guid("9d7815a6-7ee4-497e-8888-515a05f02364") } },
             new AjusteEnergia { Clave = "pantalla", Nombre = "No apagar la pantalla por inactividad", Nota = "Incluye el salvapantallas. Puedes seguir apagando el monitor con su botón.", Grupo = Video, Valores = new[] { new Guid("3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e") }, Salvapantallas = true },
             new AjusteRegistro { Clave = "modo_juego", Nombre = "Modo de juego", Nota = "Windows da prioridad al juego.", Ruta = @"Software\Microsoft\GameBar", Valor = "AutoGameModeEnabled", Bueno = 1, PorDefecto = true },
             new AjusteRegistro { Clave = "grabacion", Nombre = "Sin grabación en segundo plano", Nota = "La grabación continua de Xbox usa el mismo codificador que la transmisión.", Ruta = @"Software\Microsoft\Windows\CurrentVersion\GameDVR", Valor = "HistoricalCaptureEnabled", Bueno = 0, PorDefecto = true },

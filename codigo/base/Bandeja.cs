@@ -45,7 +45,7 @@ namespace Pkdor
                 ThreadPool.QueueUserWorkItem(_ => { string t; try { if (on) Sunshine.Detener(); else Sunshine.Arrancar(); t = on ? "Sunshine está detenido." : "Sunshine está en marcha."; } catch (Exception x) { Log.Escribir("Bandeja: " + x.Message); t = "No se pudo " + (on ? "detener" : "iniciar") + " Sunshine."; } ctx.Post(z => n.ShowBalloonTip(4000, "Pkdor Streaming Menu", t, ToolTipIcon.None), null); });
             };
             // Mientras el sonido deba salir en este PC, comprueba si ha empezado una transmisión.
-            int mirando = 0; var reloj = new System.Threading.Timer(_ => { if (Interlocked.Exchange(ref mirando, 1) == 1) return; try { Sonido.Vigilar(); } finally { mirando = 0; } }, null, 3000, 3000);
+            int mirando = 0; var reloj = new System.Threading.Timer(_ => { if (Interlocked.Exchange(ref mirando, 1) == 1) return; try { Sonido.Vigilar(); Compania.Vigilar(); } finally { mirando = 0; } }, null, 3000, 3000);
             if (avisar) n.ShowBalloonTip(5000, "Pkdor Streaming Menu sigue abierto", "Haz clic aquí o en el icono junto al reloj para volver.", ToolTipIcon.None);
             Application.Run(); reloj.Dispose(); n.Visible = false; n.Dispose(); GC.KeepAlive(m); return 0;
         }
