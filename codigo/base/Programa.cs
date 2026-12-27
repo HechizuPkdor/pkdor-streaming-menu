@@ -35,6 +35,7 @@ namespace Pkdor
                 if (orden == "sonido") return Sonido.Ejecutar();
                 if (orden == "compania") return EnBandeja(false);
 #if PRUEBA
+                if (orden == "prueba-relevo") { Bandeja.Relevar(); return Bandeja.EnMarcha ? 1 : 0; }
                 if (orden == "prueba-salida") { Sonido.ElegirSalida(a[1]); return 0; }
                 if (orden == "prueba-grabar") return PruebasGrabar.Ejecutar(a[1]);
                 if (orden == "prueba-latido") { while (true) { File.AppendAllText(a[1], Privacidad.Limpiar(".")); Thread.Sleep(40); } }
@@ -58,7 +59,7 @@ namespace Pkdor
         static int Abrir(bool esperar)
         {
             Mutex m; if (!Unica.Tomar("PkdorStreaming.Ventana", esperar ? 10000 : 0, out m)) { Unica.Avisar(Unica.Mostrar); return 0; }
-            Unica.Avisar(Unica.FinAntigua); if (esperar) Unica.Avisar(Unica.FinBandeja); Rutas.Migrar(); ProtegerDatos();
+            Unica.Avisar(Unica.FinAntigua); if (esperar) Bandeja.Relevar(); Rutas.Migrar(); ProtegerDatos();
             // Restos de versiones anteriores: la clave recordada y la medición de red ya no se usan.
             foreach (var f in new[] { "acceso.bin", "conexion.json" }) try { File.Delete(System.IO.Path.Combine(Rutas.Datos, f)); } catch (Exception e) { Log.Escribir("Limpieza: " + e.Message); }
             // Si el PC se apagó a mitad de una transmisión, los ajustes de Windows se quedaron puestos.

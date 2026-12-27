@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -17,7 +18,7 @@ namespace Pkdor
 #else
         public const string P = "PkdorStreaming.";
 #endif
-        public const string Mostrar = P + "Mostrar", FinBandeja = P + "FinFondo", VerBandeja = P + "VerFondo", AvisoBandeja = P + "AvisoFondo", FinAntigua = P + "FinBandeja";
+        public const string Mostrar = P + "Mostrar", FinBandeja = P + "FinFondo", VerBandeja = P + "VerFondo", AvisoBandeja = P + "AvisoFondo", FinAntigua = P + "FinBandeja", Relevo = P + "RelevoFondo";
         public static void Avisar(string n) { EventWaitHandle e; if (EventWaitHandle.TryOpenExisting(n, out e)) using (e) e.Set(); }
         public static void Escuchar(string n, Action a) { var e = new EventWaitHandle(false, EventResetMode.AutoReset, n); ThreadPool.RegisterWaitForSingleObject(e, (s, t) => a(), null, Timeout.Infinite, false); }
         public static bool Tomar(string n, int espera, out Mutex m) { m = new Mutex(false, n); try { return m.WaitOne(espera); } catch (AbandonedMutexException) { return true; } }
@@ -29,6 +30,24 @@ namespace Pkdor
         static void Abrir() { Process.Start(new ProcessStartInfo(Rutas.Exe) { UseShellExecute = true }); }
         public static bool EnMarcha { get { Mutex m; if (!Mutex.TryOpenExisting(Turno, out m)) return false; m.Dispose(); return true; } }
         static void Lanzar(string orden) { Process.Start(new ProcessStartInfo(Rutas.Exe, orden) { UseShellExecute = true }); }
+        // Al actualizar: el proceso anterior termina ya, aunque se esté transmitiendo, y el nuevo sigue con lo que hacía.
+        public static void Relevar() { Unica.Avisar(Unica.FinBandeja); Unica.Avisar(Unica.Relevo); for (int i = 0; i < 40 && EnMarcha; i++) Thread.Sleep(100); if (EnMarcha) Terminar(); }
+        // Las versiones hasta la 0.4 rc2 no entienden el relevo. Si tenían un juego detenido, Windows lo reanuda.
+        static void Terminar()
+        {
+            int yo; string n; using (var p = Process.GetCurrentProcess()) { yo = p.Id; n = p.ProcessName; }
+            foreach (var p in Process.GetProcessesByName(n)) using (p)
+                try { string o = Orden(p.Id); if (p.Id == yo || !o.EndsWith(" bandeja") && !o.EndsWith(" compania")) continue; p.Kill(); p.WaitForExit(3000); Log.Escribir("Cerrado el proceso de fondo de la versión anterior"); } catch (Exception e) { Log.Escribir("Relevo: " + e.Message); }
+        }
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool h, int pid);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr p, int que, IntPtr d, int n, out int r);
+        // Con qué orden se abrió un proceso.
+        static string Orden(int pid)
+        {
+            IntPtr h = OpenProcess(0x1000, false, pid), b = Marshal.AllocHGlobal(66000); int r; if (h == IntPtr.Zero) { Marshal.FreeHGlobal(b); return ""; }
+            try { return NtQueryInformationProcess(h, 60, b, 66000, out r) != 0 ? "" : Marshal.PtrToStringUni(Marshal.ReadIntPtr(b, 8), (ushort)Marshal.ReadInt16(b) / 2).TrimEnd(); } finally { Marshal.FreeHGlobal(b); CloseHandle(h); }
+        }
         // Con la ventana abierta: el icono está siempre, y los atajos funcionan también fuera de la transmisión.
         public static void Asegurar() { if (EnMarcha) Unica.Avisar(Unica.VerBandeja); else Lanzar("bandeja"); }
         // Al empezar una transmisión sin la aplicación abierta: sin icono y solo mientras dure.
@@ -44,6 +63,7 @@ namespace Pkdor
             Action poner = () => { if (n == null) n = Icono(ctx); n.Visible = true; }, quitar = () => { if (n != null) { n.Visible = false; n.Dispose(); n = null; } };
             Unica.Escuchar(Unica.VerBandeja, () => ctx.Post(_ => poner(), null)); Unica.Escuchar(Unica.FinBandeja, () => ctx.Post(_ => quitar(), null));
             Unica.Escuchar(Unica.AvisoBandeja, () => ctx.Post(_ => { poner(); n.ShowBalloonTip(5000, "Pkdor Streaming Menu sigue abierto", "Haz clic aquí o en el icono junto al reloj para volver.", ToolTipIcon.None); }, null));
+            Unica.Escuchar(Unica.Relevo, () => ctx.Post(_ => Application.ExitThread(), null));
             if (conIcono) poner(); int libre = 0, quieto = 0;
             // Sin icono y sin nada pendiente, termina. Tras un minuto tranquilo, devuelve a Windows la memoria que no usa.
             var reloj = new System.Windows.Forms.Timer { Interval = 1000, Enabled = true };

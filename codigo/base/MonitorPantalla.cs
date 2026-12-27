@@ -13,9 +13,9 @@ namespace Pkdor
 {
     public class MonitorPantalla : Cristal
     {
-        public const string No = "no", Compacto = "compacto", Completo = "completo", Cambio = Unica.P + "MonitorCambio";
-        public static readonly string[] Modos = { No, Compacto, Completo }, Esquinas = { "arriba_izquierda", "arriba_derecha", "abajo_izquierda", "abajo_derecha" };
-        public static string Nombre(string m) { return m == Compacto ? "Compacto" : m == Completo ? "Completo" : "Desactivado"; }
+        public const string No = "no", Minimo = "minimo", Compacto = "compacto", Completo = "completo", Cambio = Unica.P + "MonitorCambio";
+        public static readonly string[] Modos = { No, Minimo, Compacto, Completo }, Esquinas = { "arriba_izquierda", "arriba_derecha", "abajo_izquierda", "abajo_derecha" };
+        public static string Nombre(string m) { return m == Minimo ? "Mínimo" : m == Compacto ? "Compacto" : m == Completo ? "Completo" : "Desactivado"; }
         public static string NombreEsquina(string e) { return e == "arriba_derecha" ? "Arriba a la derecha" : e == "abajo_izquierda" ? "Abajo a la izquierda" : e == "abajo_derecha" ? "Abajo a la derecha" : "Arriba a la izquierda"; }
 
         // ---- Preferencias. Archivo propio, porque las cambian el menú, el icono y la ventana.
@@ -57,8 +57,15 @@ namespace Pkdor
             return l;
         }
 
+        // Mínimo: una sola fila. El hueco reservado evita que el recuadro cambie de ancho con cada lectura.
+        static readonly string[] Huecos = { "888", "88,8 GB", "88,8 GB", "100 %", "88,8 Mbps" };
+        public static List<Linea> Minimas(Datos d)
+        {
+            return new List<Linea> { new Linea("FPS", d.HayFps && d.Fps > 0 ? d.Fps.ToString("0") : "–"), new Linea("VRAM", G(d.M.vramTotal)), new Linea("RAM", G(d.M.ramTotal)), new Linea("CPU", d.M.cpuTotal.ToString("0") + " %"), new Linea("Red", d.M.red.ToString(d.M.red < 100 ? "0.0" : "0") + " Mbps") };
+        }
+
         // ---- Ventana
-        readonly Thread hilo; volatile bool fin; readonly AutoResetEvent ya = new AutoResetEvent(false); string modo, esquina; Datos ultimo; List<Linea> lineas = new List<Linea>(); int pid; bool avisado;
+        readonly Thread hilo; volatile bool fin; readonly AutoResetEvent ya = new AutoResetEvent(false); string modo, esquina; Datos ultimo; List<Linea> lineas = new List<Linea>(); int[] anchos; int pid; bool avisado;
 
         public MonitorPantalla() : base(Screen.PrimaryScreen.Bounds)
         {
@@ -67,6 +74,7 @@ namespace Pkdor
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x08000020; return c; } }
         public void Leer() { modo = Modo; esquina = Esquina; if (ultimo != null) Pintar(ultimo); ya.Set(); }
+        public void AlDia() { if (modo != Modo || esquina != Esquina) Leer(); }
         protected override void OnFormClosed(FormClosedEventArgs e) { fin = true; ya.Set(); base.OnFormClosed(e); }
 
         // Lee en otro hilo una vez por segundo: abrir los contadores tarda y no debe frenar el menú.
@@ -93,18 +101,19 @@ namespace Pkdor
         }
         static readonly int yo = System.Diagnostics.Process.GetCurrentProcess().Id;
 
-        const int Fila = 25, Alta = 40, Borde = 12, Curva = 46;
+        const int Fila = 25, Alta = 40, Borde = 12, Curva = 46, Franja = 34, Hueco = 11;
         void Pintar(Datos d) { if (IsDisposed) return; var r = Colocar(d); Presentar(r, 0.92f, g => Dibujar(g, r.Size)); if (!Visible) Show(); Delante(); }
         Rectangle Colocar(Datos d)
         {
             ultimo = d; bool todo = modo == Completo; lineas = Lineas(d, todo); Medir(Zona);
-            int an = P(todo ? 300 : 270), al = P(2 * Borde + lineas.Sum(l => l.Grande ? Alta : Fila) + (todo && d.Tiempos.Length > 1 ? Curva : 0)), m = P(14);
+            bool fila = modo == Minimo; if (fila) { lineas = Minimas(d); using (var a = Letra(14)) using (var b = Letra(16, true)) anchos = lineas.Select((l, i) => (int)Math.Ceiling(Medida(l.N, a) + P(6) + Math.Max(Medida(l.V, b), Medida(Huecos[i], b)))).ToArray(); }
+            int an = fila ? anchos.Sum() + 2 * P(Borde) + 2 * P(Hueco) * (anchos.Length - 1) : P(todo ? 300 : 270), al = fila ? P(Franja) : P(2 * Borde + lineas.Sum(l => l.Grande ? Alta : Fila) + (todo && d.Tiempos.Length > 1 ? Curva : 0)), m = P(14);
             int x = esquina.EndsWith("izquierda") ? Zona.X + m : Zona.Right - an - m, y = esquina.StartsWith("arriba") ? Zona.Y + m : Zona.Bottom - al - m;
             return new Rectangle(x, y, an, al);
         }
         void Dibujar(Graphics g, Size s)
         {
-            Placa(g, new RectangleF(1, 1, s.Width - 2, s.Height - 2), P(14), null, Point.Empty, 0.95f); int m = P(Borde + 2), an = s.Width - 2 * m, y = P(Borde);
+            Placa(g, new RectangleF(1, 1, s.Width - 2, s.Height - 2), P(modo == Minimo ? 11 : 14), null, Point.Empty, 1.2f, false); if (modo == Minimo) { Fila1(g, s); return; } int m = P(Borde + 2), an = s.Width - 2 * m, y = P(Borde);
             using (var fn = Letra(17)) using (var ff = Letra(17, true)) using (var fg = Letra(30, true))
                 foreach (var l in lineas)
                 {
@@ -112,6 +121,15 @@ namespace Pkdor
                     Escribir(g, l.N, l.Titulo ? ff : fn, r, l.Titulo ? Acento : Suave); if (!l.Titulo) Escribir(g, l.V, l.Grande ? fg : ff, r, Texto, true);
                 }
             if (modo == Completo && ultimo != null && ultimo.Tiempos.Length > 1) Grafico(g, new Rectangle(m, y + P(8), an, P(Curva - 10)), ultimo.Tiempos);
+        }
+        void Fila1(Graphics g, Size s)
+        {
+            int x = P(Borde), al = s.Height; using (var fn = Letra(14)) using (var fv = Letra(16, true)) using (var raya = new Pen(Color.FromArgb(56, 255, 255, 255), Math.Max(1f, U)))
+                for (int i = 0; i < lineas.Count; i++)
+                {
+                    var r = new Rectangle(x, 0, anchos[i], al - P(1)); Escribir(g, lineas[i].N, fn, r, Suave); Escribir(g, lineas[i].V, fv, r, i == 0 ? Acento : Texto, true); x += anchos[i] + P(Hueco);
+                    if (i < lineas.Count - 1) g.DrawLine(raya, x, al * 0.28f, x, al * 0.72f); x += P(Hueco);
+                }
         }
 #if PRUEBA
         // Lo dibuja en un archivo, sin enseñarlo.

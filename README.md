@@ -14,7 +14,7 @@ Asistente para configurar el streaming de juegos con [Sunshine](https://github.c
 - **Windows.** Evita que el PC se suspenda, ajusta energía, ratón y teclas especiales, y cambia el modo de proyectar. Todo se puede revertir, o aplicarse solo mientras dura la transmisión.
 - **Sunshine.** Empareja dispositivos con su PIN, bloquéalos o quítalos, activa o desactiva UPnP y ajusta el codificador (NVIDIA NVENC, AMD, Intel o procesador) sin abrir la web. Usa el mismo usuario y clave del panel.
 
-- **Rendimiento.** Muestra cuánta gráfica, procesador, codificador, memoria y red usa la transmisión, en vivo o durante una partida entera. También sobre el juego, en la esquina que elijas: compacto (FPS y lo esencial) o completo (FPS reales y generados, tirones, temperatura, relojes, consumo y transmisión).
+- **Rendimiento.** Muestra cuánta gráfica, procesador, codificador, memoria y red usa la transmisión, en vivo o durante una partida entera. También sobre el juego, en la esquina que elijas: mínimo (una fila), compacto (FPS y lo esencial) o completo (FPS reales y generados, tirones, temperatura, relojes, consumo y transmisión).
 
 Avisa cuando hay una versión nueva en GitHub y la instala desde la propia aplicación.
 

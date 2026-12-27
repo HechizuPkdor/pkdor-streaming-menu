@@ -31,11 +31,8 @@ namespace Pkdor
             if (pid < 5 || pid == Process.GetCurrentProcess().Id || Nunca.Contains(n.ToLowerInvariant())) return "no es un juego que se deba detener";
             foreach (var v in Vigilantes) { var l = Process.GetProcessesByName(v); foreach (var x in l) x.Dispose(); if (l.Length > 0) return "hay un sistema antitrampas en marcha"; } return null;
         }
-        public static void Poner(IntPtr ventana)
-        {
-            int pid; string no = Impide(ventana, out pid); if (no != null) { Log.Escribir("El juego sigue en marcha con el menú abierto: " + no); return; } string e = Poner(pid); if (e != null) Log.Escribir("El juego sigue en marcha con el menú abierto: " + e);
-        }
-        // Devuelve el motivo si no se pudo.
+        // Devuelven el motivo si no se pudo.
+        public static string Poner(IntPtr ventana) { int pid; return Impide(ventana, out pid) ?? Poner(pid); }
         public static string Poner(int pid)
         {
             lock (cerrojo)

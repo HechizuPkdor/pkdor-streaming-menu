@@ -45,7 +45,7 @@ namespace Pkdor
 
         readonly Mandos mandos = new Mandos(); readonly LectorMando lector = new LectorMando(); readonly Stopwatch t = Stopwatch.StartNew(); readonly Oyente oyente; readonly SynchronizationContext ctx;
         readonly System.Windows.Forms.Timer rapido = new System.Windows.Forms.Timer { Interval = 40 }, segundero = new System.Windows.Forms.Timer { Interval = 1000 }; System.Threading.Timer lento;
-        Ajustes a; MenuJuego menu; AvisoSuspension aviso; EsperaSuspension espera; MonitorPantalla monitor; bool registrado, abajo, escuchando, manual; Action final; long cerrado = -1; long ultimo = -1000;
+        Ajustes a; DateTime leido; string dicho; MenuJuego menu; AvisoSuspension aviso; EsperaSuspension espera; MonitorPantalla monitor; bool registrado, abajo, escuchando, manual; Action final; long cerrado = -1; long ultimo = -1000;
         volatile bool activa; bool hubo; double visto, faltaDesde = -1; int mirando;
 
         // Mientras haya algo entre manos, el proceso de fondo no se cierra aunque se quite el icono.
@@ -64,9 +64,13 @@ namespace Pkdor
 
         void Leer()
         {
-            a = Ajustes.Leer(); registrado = a.MenuJuego && oyente.Registrar(a.MenuTeclas); if (!a.MenuJuego) oyente.Quitar();
-            Log.Escribir("Menú del juego: " + (!a.MenuJuego ? "desactivado" : "teclado " + Teclas.Nombre(a.MenuTeclas) + (registrado ? "" : " (solo al transmitir)") + ", mando " + Botones.Nombre(a.MenuMando, false))); Ritmo();
+            leido = Fecha; a = Ajustes.Leer(); registrado = a.MenuJuego && oyente.Registrar(a.MenuTeclas); if (!a.MenuJuego) oyente.Quitar();
+            string d = "Menú del juego: " + (!a.MenuJuego ? "desactivado" : "teclado " + Teclas.Nombre(a.MenuTeclas) + (registrado ? "" : " (solo al transmitir)") + ", mando " + Botones.Nombre(a.MenuMando, false) + (a.MenuPausa ? ", detiene el juego" : ", sin detener el juego")); if (d != dicho) Log.Escribir(dicho = d); Ritmo();
         }
+        // El aviso de la ventana despierta a un solo proceso, y si hay dos versiones abiertas puede no ser este: también se mira el archivo.
+        // Se le da medio segundo, para no leerlo mientras se está escribiendo.
+        static DateTime Fecha { get { return File.GetLastWriteTimeUtc(Rutas.Ajustes); } }
+        void AlDia() { var f = Fecha; if (f != leido && Math.Abs((DateTime.UtcNow - f).TotalMilliseconds) > 500) Leer(); }
         // Los mandos y las combinaciones especiales solo se leen al transmitir o con el menú abierto: en reposo no se gasta nada.
         void Ritmo()
         {
@@ -89,14 +93,14 @@ namespace Pkdor
         void Alternar(bool mando, string como)
         {
             if (Grabando.Ahora || cerrado >= 0 || t.ElapsedMilliseconds - ultimo < 400) return; ultimo = t.ElapsedMilliseconds;
-            try { if (HayMenu) { menu.Orden("cerrar"); return; } Log.Escribir("Menú del juego: abierto con " + como); menu = MenuJuego.Abrir(mando, mandos.EsPlayStation); menu.FormClosed += (s, e) => { final = ((MenuJuego)s).Final; cerrado = t.ElapsedMilliseconds; Ritmo(); }; Ritmo(); Detener(menu); } catch (Exception e) { Log.Escribir("Menú del juego: " + e); }
+            try { if (HayMenu) { menu.Orden("cerrar"); return; } AlDia(); Log.Escribir("Menú del juego: abierto con " + como); menu = MenuJuego.Abrir(mando, mandos.EsPlayStation); menu.FormClosed += (s, e) => { final = ((MenuJuego)s).Final; cerrado = t.ElapsedMilliseconds; Ritmo(); }; Ritmo(); Detener(menu); } catch (Exception e) { Log.Escribir("Menú del juego: " + e); }
         }
 
         // Se da un momento al juego para enterarse de que ya no está delante; así no parece colgado.
         async void Detener(MenuJuego m)
         {
-            if (!a.MenuPausa || m.Juego == IntPtr.Zero) return; await System.Threading.Tasks.Task.Delay(180);
-            try { if (menu == m && HayMenu) Pausa.Poner(m.Juego); } catch (Exception e) { Log.Escribir("Pausa del juego: " + e.Message); Pausa.Soltar(); }
+            if (!a.MenuPausa || m.Juego == IntPtr.Zero) { Log.Escribir("Juego sin detener: " + (a.MenuPausa ? "no hay ninguno delante" : "está desactivado en Menú del juego")); return; } await System.Threading.Tasks.Task.Delay(180);
+            try { if (menu != m || !HayMenu) return; string no = Pausa.Poner(m.Juego); Log.Escribir(no == null ? "Juego detenido" : "Juego sin detener: " + no); } catch (Exception e) { Log.Escribir("Pausa del juego: " + e.Message); Pausa.Soltar(); }
         }
         // El juego vuelve cuando se sueltan los botones: así no recibe la pulsación con la que se cerró el menú.
         void Reanudar(Boton b)
@@ -115,7 +119,7 @@ namespace Pkdor
 
         void Segundo()
         {
-            double ahora = t.Elapsed.TotalSeconds; if (activa) { visto = ahora; hubo = true; }
+            AlDia(); if (monitor != null) monitor.AlDia(); double ahora = t.Elapsed.TotalSeconds; if (activa) { visto = ahora; hubo = true; }
             Ritmo(); if (monitor == null ? activa && MonitorPantalla.Modo != MonitorPantalla.No : !(activa || manual)) Mostrar();
             if (activa) { if (espera != null) { espera = null; QuitarAviso(); Log.Escribir("Suspensión cancelada: hay otra transmisión"); } return; }
             if (!hubo) return;

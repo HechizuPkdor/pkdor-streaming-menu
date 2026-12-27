@@ -59,9 +59,10 @@ namespace Pkdor
         }
 
         // Placa de cristal como las de la aplicación: fondo desenfocado, tinte, luces de color, brillo y borde claro.
-        protected void Placa(Graphics g, RectangleF r, float curva, Desenfoque fondo, Point pantalla, float tinte = 1)
+        protected void Placa(Graphics g, RectangleF r, float curva, Desenfoque fondo, Point pantalla, float tinte = 1, bool sombra = true)
         {
-            for (int i = 6; i > 0; i--) using (var s = Redondo(RectangleF.Inflate(r, i * 2.2f * U, i * 2.2f * U), curva + i * 2 * U)) using (var b = new SolidBrush(Color.FromArgb(9, 0, 0, 0))) { g.TranslateTransform(0, 4 * U); g.FillPath(b, s); g.TranslateTransform(0, -4 * U); }
+            // La sombra ocupa unos 18 píxeles alrededor: sin ese margen se corta y se ve como un recuadro oscuro.
+            if (sombra) for (int i = 6; i > 0; i--) using (var s = Redondo(RectangleF.Inflate(r, i * 2.2f * U, i * 2.2f * U), curva + i * 2 * U)) using (var b = new SolidBrush(Color.FromArgb(9, 0, 0, 0))) { g.TranslateTransform(0, 4 * U); g.FillPath(b, s); g.TranslateTransform(0, -4 * U); }
             using (var p = Redondo(r, curva))
             {
                 if (fondo != null) fondo.Rellenar(g, p, pantalla);
@@ -74,6 +75,7 @@ namespace Pkdor
         static readonly StringFormat Izq = Formato(StringAlignment.Near), Der = Formato(StringAlignment.Far), Largo = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.EllipsisWord };
         static StringFormat Formato(StringAlignment a) { return new StringFormat(StringFormat.GenericTypographic) { Alignment = a, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.LineLimit }; }
         protected static void Escribir(Graphics g, string t, Font f, RectangleF r, Color c, bool derecha = false) { using (var b = new SolidBrush(c)) g.DrawString(t, f, b, r, derecha ? Der : Izq); }
+        protected static float Medida(string t, Font f) { using (var b = new Bitmap(1, 1)) using (var g = Graphics.FromImage(b)) return g.MeasureString(t, f, PointF.Empty, StringFormat.GenericTypographic).Width; }
         protected static void Parrafo(Graphics g, string t, Font f, RectangleF r, Color c) { using (var b = new SolidBrush(c)) g.DrawString(t, f, b, r, Largo); }
     }
 
