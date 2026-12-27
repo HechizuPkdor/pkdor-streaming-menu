@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(//c/Program Files/Sunshine/config/sunshine_state.json)",
+      "Read(//c/Program Files/Sunshine/config/credentials/**)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/codigo/seguridad/hook-claude.sh\" inicio", "timeout": 15 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/codigo/seguridad/hook-claude.sh\" archivo", "timeout": 30, "onFailure": "block" }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/codigo/seguridad/hook-claude.sh\" consola", "timeout": 30, "onFailure": "block" }
+        ]
+      },
+      {
+        "matcher": "^(WebSearch|WebFetch|mcp__(?!ccd_|visualize|terminal|computer-use).*(navigate|form_input|computer|browser_batch|javascript_tool|publish|edit_version|db_write|create|batch|update|upload|send|post|comment).*)$",
+        "hooks": [
+          { "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/codigo/seguridad/hook-claude.sh\" servicio", "timeout": 30, "onFailure": "block" }
+        ]
+      }
+    ]
+  }
+}

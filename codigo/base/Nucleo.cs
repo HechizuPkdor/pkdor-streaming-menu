@@ -65,7 +65,7 @@ namespace Pkdor
                     Directory.CreateDirectory(Rutas.Datos);
                     var f = new FileInfo(Rutas.Registro);
                     if (f.Exists && f.Length > 1000000) f.Delete();
-                    File.AppendAllText(Rutas.Registro, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff ") + t + "\r\n");
+                    File.AppendAllText(Rutas.Registro, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff ") + Privacidad.Limpiar(t) + "\r\n");
                 }
             }
             catch { }

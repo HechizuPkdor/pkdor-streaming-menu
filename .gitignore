@@ -8,3 +8,9 @@
 
 # Lo deja el actualizador al instalar una version
 /LEEME.txt
+
+# Memoria privada del proyecto y ajustes personales de Claude
+/memoria/
+/.claude/*
+!/.claude/settings.json
+/CLAUDE.local.md

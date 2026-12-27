@@ -40,7 +40,7 @@ namespace Pkdor
         string Enviar(string metodo, string ruta, string cuerpo)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; bool falso = false;
-            var p = (HttpWebRequest)WebRequest.Create("https://127.0.0.1:" + Puerto + ruta); p.Method = metodo; p.Proxy = null; p.Timeout = p.ReadWriteTimeout = 30000; p.AllowAutoRedirect = false; p.KeepAlive = false;
+            var p = (HttpWebRequest)WebRequest.Create(Privacidad.Salida("https://127.0.0.1:" + Puerto + ruta)); p.Method = metodo; p.Proxy = null; p.Timeout = p.ReadWriteTimeout = 30000; p.AllowAutoRedirect = false; p.KeepAlive = false;
             p.ServerCertificateValidationCallback = (s, c, ch, e) => { bool ok = false; try { ok = Autentico(c); } catch (Exception x) { Log.Escribir("Certificado de Sunshine: " + x.Message); } falso = !ok; return ok; };
             p.Headers[HttpRequestHeader.Authorization] = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(usuario + ":" + clave));
             try

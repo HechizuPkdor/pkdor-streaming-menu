@@ -7,7 +7,9 @@
 #   Paquete   : la carpeta o el .zip que se va a compartir (-Ruta)
 param(
     [Parameter(Mandatory)][ValidateSet('Preparado', 'Mensaje', 'Envio', 'Historial', 'Paquete')][string]$Modo,
-    [string]$Ruta
+    [string]$Ruta,
+    [string]$Texto,     # en lugar de -Ruta, el texto directamente
+    [string]$Nombre     # nombre del archivo donde se va a escribir ese texto
 )
 $ErrorActionPreference = 'Stop'
 trap { [Console]::Error.WriteLine("BLOQUEADO: la revisión de privacidad ha fallado. $_"); exit 1 }
@@ -42,9 +44,9 @@ $ipValida = '^(127\.|0\.0\.0\.0$|255\.|192\.168\.1\.50$|192\.0\.2\.|198\.51\.100
 $ipPrivada = '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)'
 
 # Solo entran los tipos de archivo que usa el proyecto; cualquier otro se mira antes.
-$tipos = '.cs', '.xaml', '.ps1', '.yml', '.md', '.txt', '.manifest', '.ico', '.png', '.dll', '.cat', '.inf'
-$sinTipo = '^(\.gitignore|\.gitattributes|\.githooks/[a-z-]+)$'
-$prohibidos = '^(datos|salida|paquete|\.claude)/|(^|/)(privado\.txt|ajustes\.txt|sonido\.txt|juegos\.json|windows-(original|sesion)\.json|registro[^/]*|sunshine[^/]*\.(conf|json|log)|apps\.json|credentials[^/]*|id_(rsa|ed25519)[^/]*|\.env[^/]*|hosts\.yml)$|^LEEME\.txt$'
+$tipos = '.cs', '.xaml', '.ps1', '.yml', '.md', '.txt', '.manifest', '.ico', '.png', '.dll', '.cat', '.inf', '.sh'
+$sinTipo = '^(\.gitignore|\.gitattributes|\.claude/settings\.json|\.githooks/[a-z-]+)$'
+$prohibidos = '^(datos|salida|paquete|memoria)/|^\.claude/(?!settings\.json$)|^CLAUDE\.local\.md$|(^|/)(privado\.txt|ajustes\.txt|sonido\.txt|juegos\.json|windows-(original|sesion)\.json|registro[^/]*|sunshine[^/]*\.(conf|json|log)|apps\.json|credentials[^/]*|id_(rsa|ed25519)[^/]*|\.env[^/]*|hosts\.yml)$|^LEEME\.txt$'
 
 $aprobados = @{}
 foreach ($l in [IO.File]::ReadAllLines("$PSScriptRoot\binarios.txt")) { if ($l -match '^([0-9a-f]{64})\s') { $aprobados[$Matches[1]] = $true } }
@@ -125,6 +127,18 @@ function Revisar-Bytes([string]$donde, [byte[]]$b, [bool]$programa) {
     Revisar-Texto $donde $latin.GetString($b).Replace("`0", '') $true $conocido
 }
 
+# Las protecciones de la aplicación (codigo\base\Privacidad.cs) no se pueden rodear.
+function Revisar-Programa([string]$donde, [string]$t) {
+    if ($donde -notmatch '^codigo/.*\.cs$') { return }
+    $n = 0
+    foreach ($l in $t -split "`n") {
+        $n++
+        if ($l -match 'WebRequest\.Create\(|new (WebClient|HttpClient|TcpClient|UdpClient|SmtpClient|Socket|Ping|ClientWebSocket)\b' -and $l -notmatch 'WebRequest\.Create\(Privacidad\.Salida\(') { Anotar "${donde}:$n" 'conexión sin control: usa Privacidad.Salida(url)' }
+        if ($l -match 'AppendAll(Text|Lines)\(|File\.AppendText\(' -and $l -notmatch 'Privacidad\.Limpiar\(') { Anotar "${donde}:$n" 'registro sin filtrar: usa Log.Escribir' }
+        if ($l -match '(MachineName|UserName|UserDomainName|SpecialFolder\.UserProfile)\b' -and $donde -ne 'codigo/base/Privacidad.cs') { Anotar "${donde}:$n" 'lee el nombre del usuario o del PC fuera de Privacidad.cs' }
+    }
+}
+
 function Revisar-Nombre([string]$n) {
     Revisar-Texto "nombre de archivo $n" $n $true $false
     if ($n -match $prohibidos) { Anotar $n 'archivo personal o que no debe subirse' }
@@ -144,7 +158,7 @@ function Git([string]$argumentos, [string]$entrada) {
 }
 
 # $archivos: lista de @(huella de git, nombre)
-function Revisar-Objetos($archivos) {
+function Revisar-Objetos($archivos, [bool]$programa) {
     $porHuella = @{}
     foreach ($a in $archivos) { Revisar-Nombre $a[1]; if (!$porHuella.ContainsKey($a[0])) { $porHuella[$a[0]] = $a[1] } }
     if (!$porHuella.Count) { return }
@@ -157,6 +171,7 @@ function Revisar-Objetos($archivos) {
         if ($c.Count -ne 3) { throw 'No se pudo leer un archivo de git.' }
         $n = [int]$c[2]; $d = New-Object byte[] $n; [Array]::Copy($b, $f + 1, $d, 0, $n); $p = $f + 1 + $n + 1; $leidos++
         Revisar-Bytes $porHuella[$c[0]] $d $false
+        if ($programa) { Revisar-Programa $porHuella[$c[0]] $utf8.GetString($d) }
     }
     if ($leidos -ne $porHuella.Count) { throw 'No se pudieron leer todos los archivos de git.' }
 }
@@ -183,13 +198,16 @@ function Revisar-Historia([string]$desde) {
 
 switch ($Modo) {
     'Preparado' {
-        Revisar-Objetos @(foreach ($l in ($utf8.GetString((Git 'ls-files -s -z')) -split "`0")) { if ($l -match '^\d+ ([0-9a-f]+) \d\t([\s\S]+)$') { , @($Matches[1], $Matches[2]) } })
-        foreach ($v in 'GIT_AUTHOR_IDENT', 'GIT_COMMITTER_IDENT') {
+        Revisar-Objetos @(foreach ($l in ($utf8.GetString((Git 'ls-files -s -z')) -split "`0")) { if ($l -match '^\d+ ([0-9a-f]+) \d\t([\s\S]+)$') { , @($Matches[1], $Matches[2]) } }) $true
+        if (!$enGitHub) { foreach ($v in 'GIT_AUTHOR_IDENT', 'GIT_COMMITTER_IDENT') {
             if ($utf8.GetString((Git "var $v")) -notmatch '^(.*) <(.*)> \d+') { throw 'No se pudo leer el autor.' }
             Revisar-Identidad 'este commit' $Matches[1] $Matches[2]
-        }
+        } }
     }
-    'Mensaje' { Revisar-Bytes 'texto' ([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Ruta).ProviderPath)) $false }
+    'Mensaje' {
+        if ($Nombre) { Revisar-Nombre $Nombre }
+        if ($Ruta) { Revisar-Bytes 'texto' ([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Ruta).ProviderPath)) $false } else { Revisar-Texto $(if ($Nombre) { $Nombre } else { 'texto' }) $Texto $false $false; Revisar-Programa $Nombre $Texto }
+    }
     'Envio' {
         # Se revisa siempre toda la historia, no solo lo nuevo: es pequeña y así no depende de lo que git crea ya subido.
         while ($null -ne ($l = [Console]::In.ReadLine())) {

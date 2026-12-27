@@ -58,7 +58,7 @@ namespace Pkdor
         static int Abrir(bool esperar)
         {
             Mutex m; if (!Unica.Tomar("PkdorStreaming.Ventana", esperar ? 10000 : 0, out m)) { Unica.Avisar(Unica.Mostrar); return 0; }
-            Unica.Avisar(Unica.FinBandeja); Rutas.Migrar();
+            Unica.Avisar(Unica.FinBandeja); Rutas.Migrar(); ProtegerDatos();
             // Restos de versiones anteriores: la clave recordada y la medición de red ya no se usan.
             foreach (var f in new[] { "acceso.bin", "conexion.json" }) try { File.Delete(System.IO.Path.Combine(Rutas.Datos, f)); } catch (Exception e) { Log.Escribir("Limpieza: " + e.Message); }
             // Si el PC se apagó a mitad de una transmisión, los ajustes de Windows se quedaron puestos.
@@ -68,6 +68,11 @@ namespace Pkdor
             app.Run(v.W);
             if (!v.Forzada && !apagando) Process.Start(new ProcessStartInfo(Rutas.Exe, "bandeja") { UseShellExecute = true });
             GC.KeepAlive(m); return 0;
+        }
+        static void ProtegerDatos()
+        {
+            try { Privacidad.Proteger(Rutas.Datos); } catch (Exception e) { Log.Escribir("No se pudo proteger la carpeta de datos: " + e.Message); }
+            try { Privacidad.LimpiarArchivo(Rutas.Registro); Privacidad.LimpiarArchivo(System.IO.Path.Combine(Rutas.Datos, "lanzador.log")); } catch (Exception e) { Log.Escribir("No se pudo limpiar el registro: " + e.Message); }
         }
         static int Entorno(string n, int def)
         {

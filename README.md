@@ -22,6 +22,8 @@ Avisa cuando hay una versión nueva en GitHub y la instala desde la propia aplic
 
 - Consulta GitHub al abrirse para buscar versiones nuevas. Se puede desactivar en Inicio. No envía datos tuyos.
 - La clave de Sunshine solo se envía al Sunshine de tu PC, tras comprobar su certificado. Nunca se guarda: se pide cada vez que abres la aplicación.
+- El registro de errores se guarda sin nombres de usuario, nombre del PC, correos, direcciones ni claves.
+- La carpeta `datos` solo la pueden abrir tu usuario y los administradores del PC.
 
 ## Requisitos
 

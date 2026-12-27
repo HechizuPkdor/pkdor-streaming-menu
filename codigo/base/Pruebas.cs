@@ -28,7 +28,7 @@ namespace Pkdor
                 var fis = Pantallas.SoloFisicos(); if (fis.P.Length == 0) o.AppendLine("--    pantallas: sin monitor físico, no se comprueba"); else V("pantallas: Windows acepta la disposición", Win.SetDisplayConfig((uint)fis.P.Length, fis.P, (uint)fis.M.Length, fis.M, 0x40 | 0x20 | 0x400) == 0);
                 string conf = File.ReadAllText(Rutas.SunshineConf), con = Sunshine.Editar(conf, true, @"C:\X\Pkdor Streaming Menu.exe");
                 V("sunshine.conf: sustituye a PantallaVirtual", !con.Contains("PantallaVirtual.exe") && con.Contains("Pkdor Streaming Menu.exe") && Sunshine.Editar(con, true, @"C:\X\Pkdor Streaming Menu.exe") == con);
-                V("sunshine.conf: conserva lo demás", con.Contains("encoder = nvenc") && con.Contains("nvenc_preset = 4") && !Sunshine.Editar(con, false, "").Contains("Pkdor"));
+                V("sunshine.conf: conserva lo demás", conf.Split((char)10).Select(q => q.Trim()).Where(q => !q.StartsWith("global_prep_cmd")).All(con.Contains) && !Sunshine.Editar(con, false, "").Contains("Pkdor"));
 
                 // Ajustes de Windows: se aplica cada uno, se comprueba y se deja como estaba
                 var orig = AjustesWindows.Todos.ToDictionary(q => q.Clave, q => q.Leer()); var cop = new CopiaAjustes(Path.Combine(dir, "windows.json"));

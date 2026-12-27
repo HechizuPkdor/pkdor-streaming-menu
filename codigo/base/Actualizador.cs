@@ -59,8 +59,8 @@ namespace Pkdor
         static byte[] Bajar(string url)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            var p = (HttpWebRequest)WebRequest.Create(url); p.UserAgent = "Pkdor-Streaming-Menu"; p.Timeout = 15000; p.ReadWriteTimeout = 60000;
-            using (var r = p.GetResponse()) using (var s = r.GetResponseStream()) using (var m = new MemoryStream()) { s.CopyTo(m); return m.ToArray(); }
+            var p = (HttpWebRequest)WebRequest.Create(Privacidad.Salida(url)); p.UserAgent = "Pkdor-Streaming-Menu"; p.Timeout = 15000; p.ReadWriteTimeout = 60000;
+            using (var r = p.GetResponse()) using (var s = r.GetResponseStream()) using (var m = new MemoryStream()) { Privacidad.Salida(r.ResponseUri.GetLeftPart(UriPartial.Authority)); s.CopyTo(m); return m.ToArray(); }
         }
 
         static string EjecutarGh(string args)

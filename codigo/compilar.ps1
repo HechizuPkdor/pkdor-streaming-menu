@@ -15,7 +15,7 @@ try {
     if ($Prueba) { & $csc $com /define:PRUEBA "/out:$Prueba\prueba.exe" $refs $res $src $ver; exit $LASTEXITCODE }
     & $csc $com "/win32manifest:$PSScriptRoot\base\admin.manifest" "/out:$Destino\Pkdor Streaming Menu.exe" $refs $res $src $ver
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
-    & $csc $com "/out:$Destino\Pkdor Lanzador.exe" $refs "$PSScriptRoot\lanzador\Lanzador.cs" $ver
+    & $csc $com "/out:$Destino\Pkdor Lanzador.exe" $refs "$PSScriptRoot\lanzador\Lanzador.cs" "$PSScriptRoot\base\Privacidad.cs" $ver
     exit $LASTEXITCODE
 }
 finally { Remove-Item -LiteralPath $ver }

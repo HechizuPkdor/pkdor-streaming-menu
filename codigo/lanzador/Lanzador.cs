@@ -32,7 +32,7 @@ namespace Pkdor
             {
                 string f = Path.Combine(Dir, @"datos\lanzador.log"); Directory.CreateDirectory(Path.GetDirectoryName(f));
                 if (File.Exists(f) && new FileInfo(f).Length > 500000) File.Delete(f);
-                File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + t + "\r\n");
+                File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + Pkdor.Privacidad.Limpiar(t) + "\r\n");
             }
             catch { }
         }

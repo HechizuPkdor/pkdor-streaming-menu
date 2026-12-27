@@ -31,6 +31,8 @@ jobs:
         run: |
           .\codigo\seguridad\revisar.ps1 -Modo Historial
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\codigo\seguridad\revisar.ps1 -Modo Preparado
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           .\codigo\seguridad\probar.ps1
           exit $LASTEXITCODE
 

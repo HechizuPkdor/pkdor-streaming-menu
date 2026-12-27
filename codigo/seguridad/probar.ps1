@@ -1,10 +1,10 @@
 ﻿# Comprueba que la revisión de privacidad bloquea de verdad, con fugas inventadas en una copia temporal del proyecto.
 # Sin -Parte lanza las partes a la vez: cada una usa su propia copia temporal.
-param([ValidateSet('', 'Claves', 'Personales', 'Subidas', 'Paquetes')][string]$Parte = '')
+param([ValidateSet('', 'Claves', 'Personales', 'Subidas', 'Paquetes', 'Claude')][string]$Parte = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 if (!$Parte) {
-    $partes = foreach ($n in 'Claves', 'Personales', 'Subidas', 'Paquetes') {
+    $partes = foreach ($n in 'Claves', 'Personales', 'Subidas', 'Paquetes', 'Claude') {
         $i = New-Object Diagnostics.ProcessStartInfo('powershell.exe', "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Parte $n")
         $i.UseShellExecute = $false; $i.RedirectStandardOutput = $true; $i.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
         $p = [Diagnostics.Process]::Start($i); , @($p, $p.StandardOutput.ReadToEndAsync())
@@ -72,6 +72,9 @@ try {
         Bloquea 'dato privado en el nombre del archivo' "codigo\$pc.txt" 'nada'
         Bloquea 'imagen sin aprobar' 'codigo\logo\captura.png' ([byte[]](137, 80, 78, 71, 0, 1, 2, 3))
         Bloquea 'archivo de datos' 'datos\ajustes.txt' 'ancho=1'
+        Bloquea 'conexión sin pasar por el control' 'codigo\base\x.cs' ('var w = new ' + 'WebClient();')
+        Bloquea 'memoria privada' 'memoria\x.md' 'nada'
+        Bloquea 'ajustes personales de Claude' '.claude\settings.local.json' '{}'
         Bloquea 'tipo de archivo no previsto' 'codigo\x.json' '{}'
         [IO.File]::WriteAllText("$tmp\c\codigo\x.txt", 'nada', $u); git add codigo/x.txt
         Ver 'bloquea: dato en el mensaje del commit' ((Correr "git commit -q -m arreglo-$pc") -ne 0)
@@ -105,6 +108,40 @@ try {
         Ver 'bloquea: dato dentro de un programa del zip' ((Correr "$rev `"$tmp\p.zip`"") -ne 0)
         [IO.File]::WriteAllBytes("$p\Pkdor Lanzador.exe", [byte[]](77, 90, 0, 0)); [IO.File]::WriteAllText("$p\notas.txt", 'nada', $u)
         Ver 'bloquea: archivo de más en el paquete' ((Correr "$rev `"$tmp\p`"") -ne 0)
+    }
+    if ($Parte -eq 'Claude') {
+        # Lo mismo que hace Claude Code: le pasa al hook la orden en JSON y lee su decisión.
+        $sh = [IO.Path]::GetFullPath("$(git --exec-path)\..\..\..\bin\sh.exe")
+        function Hook([string]$modo, [string]$herramienta, $datos) {
+            [IO.File]::WriteAllText("$tmp\e.json", (@{ tool_name = $herramienta; cwd = "$tmp\c"; tool_input = $datos } | ConvertTo-Json -Depth 5 -Compress), $u)
+            $r = Correr "`"$sh`" codigo/seguridad/hook-claude.sh $modo < `"$tmp\e.json`""
+            if ($r -eq 0 -and !$script:salida.Trim()) { 'pasa' } elseif ($script:salida -match '"permissionDecision":\s*"(\w+)"') { $Matches[1] } else { 'error' }
+        }
+        function Decide([string]$n, [string]$esperado, [string]$modo, [string]$herramienta, $datos) { $d = Hook $modo $herramienta $datos; if ($d -ne $esperado) { $script:salida = "$d`n$($script:salida)" }; Ver "claude, ${esperado}: $n" ($d -eq $esperado) }
+        $arroba = '@'; $perfil = 'C:\Us' + 'ers\fulano\notas.txt'
+        Decide 'escribir código normal' 'pasa' archivo Write @{ file_path = "$tmp\c\codigo\x.cs"; content = 'var a = 1;' }
+        Decide 'nombre privado en un archivo publicado' 'deny' archivo Write @{ file_path = "$tmp\c\codigo\x.cs"; content = "// $pc" }
+        Decide 'nombre privado al editar' 'deny' archivo Edit @{ file_path = "$tmp\c\README.md"; old_string = 'a'; new_string = $nombre }
+        Decide 'dato privado en la memoria privada' 'pasa' archivo Write @{ file_path = "$tmp\c\memoria\x.md"; content = $pc }
+        Decide 'archivo de fuera del proyecto' 'pasa' archivo Write @{ file_path = "$tmp\x.md"; content = $pc }
+        Decide 'conexión sin control' 'deny' archivo Write @{ file_path = "$tmp\c\codigo\base\x.cs"; content = 'var w = new ' + 'WebClient();' }
+        Decide 'orden que no envía nada' 'pasa' consola Bash @{ command = "ls $pc" }
+        Decide 'commit normal' 'pasa' consola Bash @{ command = 'git commit -q -m "arreglo del sonido"' }
+        Decide 'saltar la revisión' 'deny' consola Bash @{ command = 'git commit --no-verify -m x' }
+        Decide 'saltar la revisión, abreviado' 'deny' consola Bash @{ command = 'git commit -nm x' }
+        Decide 'desactivar los ganchos' 'deny' consola PowerShell @{ command = 'git config core.hooksPath otra' }
+        Decide 'consultar los ganchos' 'pasa' consola Bash @{ command = 'git config core.hooksPath' }
+        Decide 'publicar sin revisar' 'deny' consola Bash @{ command = 'gh release create v9 a.zip' }
+        Decide 'dato privado en una incidencia' 'deny' consola Bash @{ command = "gh issue create --title x --body `"falla en $pc`"" }
+        [IO.File]::WriteAllText("$tmp\c\nota.txt", $pc, $u)
+        Decide 'dato privado en un archivo adjunto' 'deny' consola Bash @{ command = 'gh issue create --title x --body-file nota.txt' }
+        Decide 'ruta de este PC como argumento' 'pasa' consola Bash @{ command = "gh run download 1 --dir `"$perfil`"" }
+        Decide 'dato privado por curl' 'ask' consola Bash @{ command = "curl https://ejemplo.invalid/?q=$pc" }
+        Decide 'búsqueda normal' 'pasa' servicio WebSearch @{ query = 'Sunshine Moonlight sonido' }
+        Decide 'correo en una búsqueda' 'ask' servicio WebSearch @{ query = "fulano${arroba}ejemplo.com" }
+        Remove-Item "$tmp\c\datos\privado.txt"
+        Decide 'sin lista privada no se escribe' 'deny' archivo Write @{ file_path = "$tmp\c\codigo\x.cs"; content = 'var a = 1;' }
+        [void](Correr "`"$sh`" codigo/seguridad/hook-claude.sh inicio"); Ver 'claude: avisa al empezar si falta la lista' ($script:salida -match 'AVISO')
     }
 }
 finally { Set-Location $raiz; Remove-Item -LiteralPath $tmp -Recurse -Force }
