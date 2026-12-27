@@ -148,8 +148,10 @@ function Revisar-Objetos($archivos) {
     $porHuella = @{}
     foreach ($a in $archivos) { Revisar-Nombre $a[1]; if (!$porHuella.ContainsKey($a[0])) { $porHuella[$a[0]] = $a[1] } }
     if (!$porHuella.Count) { return }
-    $b = Git 'cat-file --batch' ((@($porHuella.Keys) -join "`n") + "`n")
-    $p = 0; $leidos = 0
+    # Con la consola en UTF-8, Windows antepone una marca invisible: se la lleva una primera línea vacía, cuya respuesta se descarta.
+    $b = Git 'cat-file --batch' ("`n" + (@($porHuella.Keys) -join "`n") + "`n")
+    $p = [Array]::IndexOf($b, [byte]10) + 1; $leidos = 0
+    if ($latin.GetString($b, 0, $p) -notmatch '^\S* missing\n$') { throw 'Respuesta de git inesperada.' }
     while ($p -lt $b.Length) {
         $f = [Array]::IndexOf($b, [byte]10, $p); $c = $latin.GetString($b, $p, $f - $p) -split ' '
         if ($c.Count -ne 3) { throw 'No se pudo leer un archivo de git.' }

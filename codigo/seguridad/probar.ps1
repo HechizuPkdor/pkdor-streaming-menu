@@ -47,6 +47,10 @@ try {
     [IO.File]::WriteAllText("$tmp\c\datos\privado.txt", "$nombre`r`n$pc`r`n", $u)
     Ver 'deja pasar el proyecto limpio' ((Correr 'git commit -q -m base') -eq 0)
     git tag base
+    if ($Parte -eq 'Paquetes') {
+        $r = Start-Process cmd.exe -ArgumentList '/c chcp 65001>nul & powershell -NoProfile -ExecutionPolicy Bypass -File codigo\seguridad\revisar.ps1 -Modo Historial' -WorkingDirectory "$tmp\c" -WindowStyle Hidden -Wait -PassThru
+        Ver 'funciona con la consola en UTF-8' ($r.ExitCode -eq 0)
+    }
 
     if ($Parte -eq 'Claves') {
         $a = 'a1B2c3D4e5' * 5
