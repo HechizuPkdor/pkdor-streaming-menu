@@ -58,10 +58,10 @@ namespace Pkdor
         }
 
         // Mínimo: una sola fila. El hueco reservado evita que el recuadro cambie de ancho con cada lectura.
-        static readonly string[] Huecos = { "888", "88,8 GB", "88,8 GB", "100 %", "88,8 Mbps" };
+        static readonly string[] Huecos = { "888", "100 %", "88,8 GB", "100 %", "88,8 GB", "100 %", "88,8 Mbps" };
         public static List<Linea> Minimas(Datos d)
         {
-            return new List<Linea> { new Linea("FPS", d.HayFps && d.Fps > 0 ? d.Fps.ToString("0") : "–"), new Linea("VRAM", G(d.M.vramTotal)), new Linea("RAM", G(d.M.ramTotal)), new Linea("CPU", d.M.cpuTotal.ToString("0") + " %"), new Linea("Red", d.M.red.ToString(d.M.red < 100 ? "0.0" : "0") + " Mbps") };
+            return new List<Linea> { new Linea("FPS", d.HayFps && d.Fps > 0 ? d.Fps.ToString("0") : "–"), new Linea("GPU", d.M.gpuTotal.ToString("0") + " %"), new Linea("VRAM", G(d.M.vramTotal)), new Linea("CPU", d.M.cpuTotal.ToString("0") + " %"), new Linea("RAM", G(d.M.ramTotal)), new Linea("Codif.", d.M.cod.ToString("0") + " %"), new Linea("Red", d.M.red.ToString(d.M.red < 100 ? "0.0" : "0") + " Mbps") };
         }
 
         // ---- Ventana
