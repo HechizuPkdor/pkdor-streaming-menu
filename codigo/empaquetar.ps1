@@ -1,5 +1,5 @@
 # Compila y crea el .zip para compartir. Solo incluye el programa, el driver y las instrucciones; nunca la carpeta "datos".
-param([ValidatePattern('^\d+\.\d+(\.\d+)?$')][string]$Version = (Get-Content "$PSScriptRoot\version.txt" -TotalCount 1).Trim())
+param([ValidatePattern('^\d+\.\d+(\.\d+)?(-rc\d+)?$')][string]$Version = (Get-Content "$PSScriptRoot\version.txt" -TotalCount 1).Trim())
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "pkdor-$([guid]::NewGuid())"

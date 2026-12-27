@@ -1,5 +1,6 @@
 // Cuadros de diálogo con el mismo aspecto que la aplicación.
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -48,6 +49,17 @@ namespace Pkdor
             var t = new TextBox { Text = inicial, MaxLength = 80, Margin = new Thickness(0, 8, 0, 0) }; System.Windows.Automation.AutomationProperties.SetName(t, etiqueta); c.Children.Add(t);
             w.Loaded += (s, e) => { t.Focus(); t.SelectAll(); };
             return w.ShowDialog() == true && t.Text.Trim() != "" ? t.Text.Trim() : null;
+        }
+
+        // Espera una combinación. "paso" se llama 50 veces por segundo y devuelve lo pulsado y por qué no vale (null si vale; "" mientras se pulsa).
+        public static bool Grabar(Window dueno, string titulo, string texto, Func<Tuple<string, string>> paso, Action<Window> alAbrir = null)
+        {
+            StackPanel c; TextBlock m; var w = Crear(dueno, titulo, texto, out c, out m, "Guardar", "Cancelar"); var bs = ((StackPanel)c.Parent).Children.OfType<StackPanel>().Last().Children.OfType<Button>().ToList(); var si = bs.Last(); si.IsEnabled = false;
+            var ver = new TextBlock { FontSize = 20, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 20, 0, 0), MinHeight = 30 }; var nota = new TextBlock { Style = R<Style>("Nota"), TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 6, 0, 0), MinHeight = 40 }; c.Children.Add(ver); c.Children.Add(nota);
+            // Las teclas son lo que se graba: ni Intro guarda, ni Esc cancela, ni Alt + F4 cierra. Se guarda con el ratón.
+            foreach (var b in bs) { b.IsDefault = b.IsCancel = false; b.Focusable = false; } w.PreviewKeyDown += (s, e) => e.Handled = true; w.PreviewKeyUp += (s, e) => e.Handled = true; bs.First().Click += (s, e) => w.DialogResult = false;
+            var k = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(20) }; k.Tick += (s, e) => { var r = paso(); ver.Text = r.Item1; nota.Text = r.Item2 ?? "Pulsa Guardar, o graba otra."; nota.Foreground = R<Brush>(string.IsNullOrEmpty(r.Item2) ? "Suave" : "Aviso"); si.IsEnabled = r.Item2 == null; };
+            if (alAbrir != null) w.SourceInitialized += (s, e) => alAbrir(w); k.Start(); try { return w.ShowDialog() == true; } finally { k.Stop(); }
         }
 
         // Se cierra sola con "false" si nadie responde a tiempo.

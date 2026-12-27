@@ -7,6 +7,7 @@ $raiz = Split-Path (Split-Path $PSScriptRoot)
 Set-Location -LiteralPath $raiz
 $Notas = (Resolve-Path -LiteralPath $Notas).ProviderPath
 $version = (Get-Content codigo\version.txt -TotalCount 1).Trim()
+if ($version -match '-rc' -and !$Prueba) { throw 'No se publica: es una versión de prueba. Añade -Prueba.' }
 $etiqueta = "v$version"; $zip = "salida\Pkdor-Streaming-Menu-$version.zip"
 $tmp = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "pkdor-$([guid]::NewGuid())")
 

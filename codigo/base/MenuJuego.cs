@@ -69,54 +69,43 @@ namespace Pkdor
 
     public class Opcion { public string Texto, Nota = ""; public Action Hacer; public bool Peligro; }
 
-    // Dibujo común del menú y del aviso de suspensión.
-    public abstract class Flotante : Form
+    public class MenuJuego : Cristal
     {
-        protected static readonly Color Fondo = Color.FromArgb(13, 24, 38), Marcado = Color.FromArgb(38, 92, 140), Texto = Color.FromArgb(242, 248, 250), Suave = Color.FromArgb(160, 180, 198), Rojo = Color.FromArgb(255, 150, 140);
-        protected float U; protected Rectangle Zona;
-        protected Flotante(Rectangle zona)
-        {
-            Zona = zona; U = Math.Max(0.75f, Math.Min(zona.Height / 1080f, zona.Width / 1100f));
-            FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual; ShowInTaskbar = false; TopMost = true; BackColor = Fondo; DoubleBuffered = true; AutoScaleMode = AutoScaleMode.None; Text = "Pkdor Streaming Menu";
-        }
-        protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x80; return c; } }
-        protected int P(float x) { return (int)Math.Round(x * U); }
-        protected Font Letra(float px, bool fuerte = false) { return new Font(fuerte ? "Segoe UI Semibold" : "Segoe UI", px * U, FontStyle.Regular, GraphicsUnit.Pixel); }
-        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
-        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); int r = 2, b = 0x00604830; DwmSetWindowAttribute(Handle, 33, ref r, 4); DwmSetWindowAttribute(Handle, 34, ref b, 4); }
-        protected const TextFormatFlags Corto = TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
-    }
+        class Pagina { public string T, D; public List<Opcion> Ops; public int Sel; }
+        const int Fila = 60, Pie = 50, Ancho = 620, Max = 9; const float Curva = 24;
+        readonly IntPtr juego; readonly string nombre, ayuda; readonly Stack<Action> atras = new Stack<Action>(); readonly Desenfoque fondo; readonly bool animar = Animar;
+        Pagina ahora, antes; Action pintar; int sentido; DateTime limite; readonly Timer reloj = new Timer { Interval = 250 }, cuadro = new Timer { Interval = 15 }; readonly Stopwatch crono = Stopwatch.StartNew(); double previo;
+        float abierto, cambio = 1, sel, despl, alto, golpe; bool cerrando;
+        // Lo que hay que hacer cuando el menú ya no se vea y el juego vuelva a estar en marcha.
+        public Action Final;
 
-    public class MenuJuego : Flotante
-    {
-        readonly IntPtr juego; readonly bool exclusiva; readonly string nombre; readonly Stack<Action> atras = new Stack<Action>(); readonly string ayuda;
-        List<Opcion> ops; string titulo, detalle; int sel; Action pintar; readonly Timer reloj = new Timer { Interval = 500 }; DateTime limite; public bool Volviendo;
-
-        public static MenuJuego Abrir(bool mando)
+        public static MenuJuego Abrir(bool mando, bool ps)
         {
             var h = Ventanas.GetForegroundWindow(); bool ex = Ventanas.Exclusiva(); var z = Screen.FromHandle(h).Bounds; if (Ventanas.EsEscritorio(h)) h = IntPtr.Zero;
             if (h != IntPtr.Zero && ex) Ventanas.Minimizar(h);
-            var m = new MenuJuego(h, ex, z, mando); m.Show(); Ventanas.Enfocar(m.Handle); m.Activate(); return m;
+            var m = new MenuJuego(h, z, mando, ps); m.Animacion(null, null); m.Show(); m.Seguir(); Ventanas.Enfocar(m.Handle); m.Activate(); return m;
         }
+        public IntPtr Juego { get { return juego; } }
 
-        MenuJuego(IntPtr h, bool ex, Rectangle z, bool mando) : base(z)
+        MenuJuego(IntPtr h, Rectangle z, bool mando, bool ps) : base(z)
         {
-            juego = h; exclusiva = ex; nombre = h == IntPtr.Zero ? "Escritorio" : Ventanas.Titulo(h); if (nombre == "") nombre = "Ventana sin nombre";
-            ayuda = mando ? "Cruceta: moverse    A / ✕: elegir    B / ○: volver" : "Flechas: moverse    Intro: elegir    Esc: volver"; KeyPreview = true;
-            reloj.Tick += (s, e) => Vigilar(); Principal();
+            juego = h; nombre = h == IntPtr.Zero ? "Escritorio" : Ventanas.Titulo(h); if (nombre == "") nombre = "Ventana sin nombre"; fondo = new Desenfoque(z);
+            ayuda = mando ? "Cruceta: moverse    " + (ps ? "✕: elegir    ○: volver" : "A: elegir    B: volver") : "Flechas: moverse    Intro: elegir    Esc: volver"; KeyPreview = true;
+            reloj.Tick += (s, e) => Vigilar(); cuadro.Tick += Animacion; Principal(0); sel = ahora.Sel; despl = Primera; alto = Alto(ahora); if (!animar) abierto = 1;
         }
 
+        // ---- Páginas
         void Poner(string t, string d, List<Opcion> l, Action yo, int s = 0)
         {
-            reloj.Stop(); titulo = t; detalle = d; ops = l; pintar = yo; sel = Math.Min(s, l.Count - 1);
-            int an = P(620), al = P(Alto) + Visibles * P(64) + P(52); Bounds = new Rectangle(Zona.X + (Zona.Width - an) / 2, Zona.Y + (Zona.Height - al) / 2, an, al); Invalidate();
+            reloj.Stop(); if (ahora != null && sentido != 0) { antes = ahora; cambio = animar ? 0 : 1; } else if (ahora != null && ahora.T != t) { antes = ahora; cambio = animar ? 0 : 1; sentido = 1; }
+            ahora = new Pagina { T = t, D = d, Ops = l, Sel = Math.Max(0, Math.Min(s, l.Count - 1)) }; pintar = yo; if (cambio == 0) { sel = ahora.Sel; despl = Primera; } haciaAtras = sentido < 0; sentido = 0; Seguir();
         }
-        int Alto { get { return detalle == "" ? 76 : 128; } }
-        int Visibles { get { return Math.Min(ops.Count, 9); } }
-        int Primera { get { return Math.Max(0, Math.Min(sel - Visibles / 2, ops.Count - Visibles)); } }
-        void Entrar(Action a) { atras.Push(pintar); a(); }
+        bool haciaAtras;
+        void Entrar(Action a) { atras.Push(pintar); sentido = 1; a(); }
+        void Atras() { if (atras.Count == 0) Volver(); else { sentido = -1; atras.Pop()(); } }
+        void Volver() { var h = juego; Salir(h == IntPtr.Zero ? (Action)null : () => { if (Ventanas.IsWindow(h)) Ventanas.Enfocar(h); }); }
+        void Salir(Action final) { if (cerrando) return; Final = final; cerrando = true; if (!animar) abierto = 0; Seguir(); }
 
-        void Principal() { Principal(0); }
         void Principal(int s)
         {
             var l = new List<Opcion>();
@@ -124,21 +113,32 @@ namespace Pkdor
             {
                 l.Add(new Opcion { Texto = "Volver al juego", Hacer = Volver });
                 l.Add(new Opcion { Texto = "Cambiar de ventana", Hacer = () => Entrar(Cambiar) });
-                l.Add(new Opcion { Texto = "Minimizar", Hacer = () => { Ventanas.Minimizar(juego); Close(); } });
+                l.Add(new Opcion { Texto = "Minimizar", Hacer = () => Salir(() => Ventanas.Minimizar(juego)) });
                 l.Add(new Opcion { Texto = "Cerrar el juego", Hacer = () => Entrar(Cerrar) });
             }
-            else { l.Add(new Opcion { Texto = "Cerrar este menú", Hacer = Close }); l.Add(new Opcion { Texto = "Cambiar de ventana", Hacer = () => Entrar(Cambiar) }); }
-            l.Add(new Opcion { Texto = "Administrador de tareas", Hacer = () => { Close(); Tareas(); } }); int son = l.Count;
-            l.Add(new Opcion { Texto = "Sonido", Nota = Sonido.Nombre(Sonido.Modo), Hacer = () => { string m = Sonido.Siguiente(Sonido.Modo); EnSegundoPlano(() => Sonido.Elegir(m)); ops[son].Nota = Sonido.Nombre(m); Invalidate(); } });
+            else { l.Add(new Opcion { Texto = "Cerrar este menú", Hacer = () => Salir(null) }); l.Add(new Opcion { Texto = "Cambiar de ventana", Hacer = () => Entrar(Cambiar) }); }
+            l.Add(new Opcion { Texto = "Administrador de tareas", Hacer = () => Salir(Tareas) }); int son = l.Count;
+            l.Add(new Opcion { Texto = "Sonido", Nota = Sonido.Nombre(Sonido.Modo), Hacer = () => { string m = Sonido.Siguiente(Sonido.Modo); EnSegundoPlano(() => Sonido.Elegir(m)); ahora.Ops[son].Nota = Sonido.Nombre(m); Seguir(); } });
+            l.Add(new Opcion { Texto = "Monitor de rendimiento", Nota = MonitorPantalla.Nombre(MonitorPantalla.Modo), Hacer = () => Entrar(() => Rendimiento(0)) });
             l.Add(new Opcion { Texto = "Terminar la transmisión", Hacer = () => Entrar(() => Confirmar("¿Terminar la transmisión?", "Sunshine se reinicia y puede cerrar el juego. Guarda antes la partida.", "Terminar", () => EnSegundoPlano(Compania.TerminarTransmision))) });
             if (Energia.Admite) l.Add(new Opcion { Texto = "Suspender el PC", Hacer = () => Entrar(Dormir) });
-            Poner(nombre, juego != IntPtr.Zero && Ventanas.IsHungAppWindow(juego) ? "No responde" : "", l, () => Principal(s), s);
+            // Al volver de una página, se queda marcada la opción por la que se entró.
+            Poner(nombre, juego != IntPtr.Zero && !Pausa.Puesta && Ventanas.IsHungAppWindow(juego) ? "No responde" : "", l, null, s); var yo = ahora; pintar = () => Principal(yo.Sel);
         }
 
         void Cambiar()
         {
-            var l = Ventanas.Abiertas().Where(h => h != juego).Select(h => new Opcion { Texto = Ventanas.Titulo(h), Hacer = () => { Close(); Ventanas.Enfocar(h); } }).ToList();
+            var l = Ventanas.Abiertas().Where(h => h != juego).Select(h => new Opcion { Texto = Ventanas.Titulo(h), Hacer = () => Salir(() => Ventanas.Enfocar(h)) }).ToList();
             string d = l.Count == 0 ? "No hay otras ventanas abiertas." : ""; l.Add(new Opcion { Texto = "Atrás", Hacer = Atras }); Poner("Cambiar de ventana", d, l, Cambiar);
+        }
+
+        // Cada opción se aplica al momento: el monitor se ve detrás del menú.
+        void Rendimiento(int s)
+        {
+            string mo = MonitorPantalla.Modo, es = MonitorPantalla.Esquina; var l = new List<Opcion>();
+            foreach (var q in MonitorPantalla.Modos) { var k = q; int i = l.Count; l.Add(new Opcion { Texto = MonitorPantalla.Nombre(k), Nota = k == mo ? "Elegido" : "", Hacer = () => { MonitorPantalla.Elegir(k, null); Rendimiento(i); } }); }
+            foreach (var q in MonitorPantalla.Esquinas) { var k = q; int i = l.Count; l.Add(new Opcion { Texto = MonitorPantalla.NombreEsquina(k), Nota = k == es ? "Elegida" : "", Hacer = () => { MonitorPantalla.Elegir(null, k); Rendimiento(i); } }); }
+            l.Add(new Opcion { Texto = "Atrás", Hacer = Atras }); Poner("Monitor de rendimiento", "", l, () => Rendimiento(0), s);
         }
 
         // Primero se pide por las buenas, como con el botón de cerrar. Si a los 8 segundos sigue ahí, se ofrece forzarlo.
@@ -146,30 +146,31 @@ namespace Pkdor
         {
             Confirmar("¿Cerrar " + nombre + "?", "Guarda antes la partida: el juego puede cerrarse sin avisar.", "Cerrar", () =>
             {
-                Ventanas.Cerrar(juego); limite = DateTime.Now.AddSeconds(8);
+                Pausa.Soltar(); Ventanas.Cerrar(juego); limite = DateTime.Now.AddSeconds(8); // para cerrarse, el juego tiene que estar en marcha
                 Poner("Cerrando…", nombre, new List<Opcion> { new Opcion { Texto = "Volver al juego", Hacer = Volver } }, Cerrar); reloj.Start();
             }, false);
         }
         void Vigilar()
         {
-            if (!Ventanas.IsWindow(juego)) { Close(); return; } if (DateTime.Now < limite) return; reloj.Stop();
-            Confirmar("El juego sigue abierto", "Puede estar preguntando algo: vuelve a él para verlo. Si lo fuerzas, perderás lo que no hayas guardado.", "Forzar el cierre", Forzar, false); ops[0].Texto = "Volver al juego"; ops[0].Hacer = Volver;
+            if (!Ventanas.IsWindow(juego)) { Salir(null); return; } if (DateTime.Now < limite) return; reloj.Stop();
+            Confirmar("El juego sigue abierto", "Puede estar preguntando algo: vuelve a él para verlo. Si lo fuerzas, perderás lo que no hayas guardado.", "Forzar el cierre", Forzar, false); ahora.Ops[0].Texto = "Volver al juego"; ahora.Ops[0].Hacer = Volver;
         }
         void Forzar()
         {
-            try { int id = Ventanas.Proceso(juego); using (var p = Process.GetProcessById(id)) { string n = p.ProcessName.ToLowerInvariant(); if (id < 5 || id == Process.GetCurrentProcess().Id || new[] { "explorer", "sunshine", "dwm", "csrss", "winlogon" }.Contains(n)) throw new Exception("es parte de Windows o de la transmisión"); Log.Escribir("Cierre forzado desde el menú: " + p.ProcessName); p.Kill(); } Close(); }
-            catch (Exception e) { Log.Escribir("Cierre forzado: " + e.Message); Poner("No se pudo cerrar", e.Message, new List<Opcion> { new Opcion { Texto = "Atrás", Hacer = () => Principal(0) } }, Principal); }
+            try { int id = Ventanas.Proceso(juego); using (var p = Process.GetProcessById(id)) { string n = p.ProcessName.ToLowerInvariant(); if (id < 5 || id == Process.GetCurrentProcess().Id || new[] { "explorer", "sunshine", "dwm", "csrss", "winlogon" }.Contains(n)) throw new Exception("Es parte de Windows o de la transmisión."); Log.Escribir("Cierre forzado desde el menú: " + p.ProcessName); p.Kill(); } Salir(null); }
+            catch (Exception e) { Log.Escribir("Cierre forzado: " + e.Message); Poner("No se pudo cerrar", e.Message, new List<Opcion> { new Opcion { Texto = "Atrás", Hacer = () => { sentido = -1; atras.Clear(); Principal(0); } } }, () => Principal(0)); }
         }
 
         void Dormir()
         {
-            bool lista = false; try { lista = Energia.Lista; } catch (Exception e) { Log.Escribir("Suspensión: " + e.Message); }
-            Confirmar("¿Suspender el PC?", lista ? "La transmisión se corta y el juego queda en pausa. Despiértalo desde Moonlight." : "Falta algo para despertarlo desde Moonlight: puede que tengas que ir hasta el PC. Míralo en Suspensión.", "Suspender", () => EnSegundoPlano(() => { System.Threading.Thread.Sleep(500); Energia.Suspender("desde el menú del juego"); }));
+            string t = "Falta algo para despertarlo desde Moonlight: puede que tengas que ir hasta el PC. Míralo en Suspensión.";
+            try { var f = Energia.Falta(); if (f == null) t = "La transmisión se corta y el juego queda en pausa. Despiértalo desde Moonlight."; else if (f.Duda) t = "Aún no se ha comprobado que Moonlight pueda despertarlo: puede que tengas que ir hasta el PC."; } catch (Exception e) { Log.Escribir("Suspensión: " + e.Message); }
+            Confirmar("¿Suspender el PC?", t, "Suspender", () => EnSegundoPlano(() => { System.Threading.Thread.Sleep(500); Energia.Suspender("desde el menú del juego"); }));
         }
 
         void Confirmar(string t, string d, string si, Action hacer, bool cerrar = true)
         {
-            Poner(t, d, new List<Opcion> { new Opcion { Texto = "Cancelar", Hacer = Atras }, new Opcion { Texto = si, Peligro = true, Hacer = () => { if (cerrar) Close(); hacer(); } } }, () => Confirmar(t, d, si, hacer, cerrar));
+            Poner(t, d, new List<Opcion> { new Opcion { Texto = "Cancelar", Hacer = Atras }, new Opcion { Texto = si, Peligro = true, Hacer = () => { if (cerrar) Salir(hacer); else hacer(); } } }, () => Confirmar(t, d, si, hacer, cerrar));
         }
         static void EnSegundoPlano(Action a) { System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { a(); } catch (Exception e) { Log.Escribir("Menú del juego: " + e.Message); } }); }
         static void Tareas()
@@ -178,61 +179,103 @@ namespace Pkdor
             catch (Exception e) { Log.Escribir("Administrador de tareas: " + e.Message); }
         }
 
-        void Volver() { Close(); if (juego != IntPtr.Zero && Ventanas.IsWindow(juego)) Ventanas.Enfocar(juego); }
-        void Atras() { if (atras.Count == 0) Volver(); else atras.Pop()(); }
-
+        // ---- Órdenes
         public void Orden(string o)
         {
-            if (IsDisposed || o == null) return;
-            if (o == "arriba" || o == "abajo") { sel = (sel + (o == "abajo" ? 1 : ops.Count - 1)) % ops.Count; Invalidate(); }
-            else if (o == "aceptar") ops[sel].Hacer(); else if (o == "volver") Atras(); else if (o == "cerrar") Volver();
+            if (IsDisposed || cerrando || o == null) return;
+            if (o == "arriba" || o == "abajo") { ahora.Sel = (ahora.Sel + (o == "abajo" ? 1 : ahora.Ops.Count - 1)) % ahora.Ops.Count; Seguir(); }
+            else if (o == "aceptar") { golpe = 1; Seguir(); ahora.Ops[ahora.Sel].Hacer(); } else if (o == "volver") Atras(); else if (o == "cerrar") Volver();
         }
         protected override bool IsInputKey(Keys k) { return true; }
         protected override void OnKeyDown(KeyEventArgs e)
         {
             var k = e.KeyCode; string o = k == Keys.Up ? "arriba" : k == Keys.Down ? "abajo" : k == Keys.Enter || k == Keys.Space ? "aceptar" : k == Keys.Escape || k == Keys.Back ? "volver" : null; if (o != null) { e.Handled = true; Orden(o); }
         }
-        int En(int y) { int i = (y - P(Alto)) / P(64); return y < P(Alto) || i >= Visibles ? -1 : Primera + i; }
-        protected override void OnMouseMove(MouseEventArgs e) { int i = En(e.Y); if (i >= 0 && i != sel && ops.Count <= Visibles) { sel = i; Invalidate(); } }
-        protected override void OnMouseUp(MouseEventArgs e) { int i = En(e.Y); if (i >= 0) { sel = i; Orden("aceptar"); } }
+        int En(int y) { int i = y - M - Cabecera(ahora); return i < 0 || i >= Visibles(ahora) * P(Fila) ? -1 : Primera + i / P(Fila); }
+        protected override void OnMouseMove(MouseEventArgs e) { int i = En(e.Y); if (i >= 0 && i != ahora.Sel && ahora.Ops.Count <= Max) { ahora.Sel = i; Seguir(); } }
+        protected override void OnMouseUp(MouseEventArgs e) { int i = En(e.Y); if (i >= 0) { ahora.Sel = i; Orden("aceptar"); } }
         protected override void OnMouseWheel(MouseEventArgs e) { Orden(e.Delta > 0 ? "arriba" : "abajo"); }
-        protected override void OnFormClosed(FormClosedEventArgs e) { reloj.Dispose(); base.OnFormClosed(e); }
+        protected override void OnFormClosed(FormClosedEventArgs e) { reloj.Dispose(); cuadro.Dispose(); fondo.Dispose(); if (placa != null) placa.Dispose(); base.OnFormClosed(e); }
 
-        protected override void OnPaint(PaintEventArgs e)
+        // ---- Animación: solo mientras algo se mueve. Quieto no gasta nada.
+        int M { get { return P(26); } }
+        static int Visibles(Pagina p) { return Math.Min(p.Ops.Count, Max); }
+        int Cabecera(Pagina p) { return P(p.D == "" ? 80 : 132); }
+        int Alto(Pagina p) { return Cabecera(p) + Visibles(p) * P(Fila) + P(Pie); }
+        int Primera { get { return Math.Max(0, Math.Min(ahora.Sel - Max / 2, ahora.Ops.Count - Visibles(ahora))); } }
+        void Seguir() { if (IsHandleCreated && !cuadro.Enabled) { previo = crono.Elapsed.TotalSeconds; cuadro.Start(); } }
+        static float Acercar(float v, float a, float paso, float cerca) { return Math.Abs(a - v) < cerca ? a : v + (a - v) * paso; }
+
+        void Animacion(object o, EventArgs e)
         {
-            var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; int m = P(28), an = ClientSize.Width - 2 * m;
-            using (var ft = Letra(26, true)) using (var fn = Letra(18)) using (var fo = Letra(22)) using (var fa = Letra(16)) using (var b = new SolidBrush(Marcado))
+            double t = crono.Elapsed.TotalSeconds; float dt = o == null ? 0 : (float)Math.Min(0.05, t - previo); previo = t; float paso = animar ? 1 - (float)Math.Exp(-dt * 20) : 1;
+            abierto = Math.Max(0, Math.Min(1, abierto + (cerrando ? -dt / 0.15f : dt / 0.24f))); cambio = Math.Min(1, cambio + dt / 0.22f); golpe = Math.Max(0, golpe - dt / 0.25f);
+            sel = Acercar(sel, ahora.Sel, paso, 0.01f); despl = Acercar(despl, Primera, paso, 0.01f); alto = Acercar(alto, Alto(ahora), paso, 0.6f); if (cambio >= 1) antes = null;
+            if (cerrando && abierto <= 0) { cuadro.Stop(); Close(); return; }
+            int an = P(Ancho) + 2 * M, al = (int)alto + 2 * M; var r = new Rectangle(Zona.X + (Zona.Width - an) / 2, Zona.Y + (Zona.Height - al) / 2, an, al); float a = Suavizar(abierto);
+            Presentar(r, a, g => { float s = 0.94f + 0.06f * a; g.TranslateTransform(an / 2f, al / 2f + P(14) * (1 - a)); g.ScaleTransform(s, s); g.TranslateTransform(-an / 2f, -al / 2f); Dibujar(g, r); });
+            if (abierto >= 1 && !cerrando && cambio >= 1 && golpe <= 0 && sel == ahora.Sel && despl == Primera && alto == Alto(ahora)) cuadro.Stop();
+        }
+
+        // La placa es lo más caro de dibujar: se guarda mientras no cambie de tamaño.
+        Bitmap placa;
+        void Dibujar(Graphics g, Rectangle r)
+        {
+            if (placa == null || placa.Size != r.Size) { if (placa != null) placa.Dispose(); placa = new Bitmap(r.Width, r.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); using (var q = Graphics.FromImage(placa)) { q.SmoothingMode = SmoothingMode.AntiAlias; Placa(q, new RectangleF(M, M, r.Width - 2 * M, r.Height - 2 * M), P(Curva), fondo, r.Location); } }
+            g.DrawImage(placa, new Rectangle(0, 0, r.Width, r.Height), 0, 0, r.Width, r.Height, GraphicsUnit.Pixel); float c = Suavizar(cambio), lado = (haciaAtras ? -1 : 1) * P(46);
+            using (var fa = Letra(16)) Escribir(g, ayuda, fa, new RectangleF(M + P(30), r.Height - M - P(Pie), r.Width - 2 * M - P(60), P(Pie - 6)), Con(Suave, 0.85f));
+            var dentro = g.Save(); g.SetClip(new RectangleF(M + 1, M + 1, r.Width - 2 * M - 2, r.Height - 2 * M - P(Pie) - 1), CombineMode.Intersect);
+            if (antes != null && cambio < 1) Hoja(g, antes, r, Math.Max(0, 1 - 2.6f * cambio), -lado * c, antes.Sel, Math.Max(0, Math.Min(antes.Sel - Max / 2, antes.Ops.Count - Visibles(antes))), 0); Hoja(g, ahora, r, antes == null ? 1 : Math.Max(0, (cambio - 0.2f) / 0.8f), lado * (1 - c), sel, despl, golpe); g.Restore(dentro);
+        }
+
+        void Hoja(Graphics g, Pagina p, Rectangle r, float alfa, float dx, float marcada, float primera, float pulso)
+        {
+            float x = M + P(30) + dx, an = r.Width - 2 * M - P(60), y0 = M + Cabecera(p), fila = P(Fila);
+            using (var ft = Letra(26, true)) using (var fn = Letra(18)) using (var fo = Letra(21)) using (var fs = Letra(21, true))
             {
-                TextRenderer.DrawText(g, titulo, ft, new Rectangle(m, P(20), an, P(40)), Texto, Corto);
-                TextRenderer.DrawText(g, detalle, fn, new Rectangle(m, P(62), an, P(60)), Suave, TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                int p = Primera;
-                for (int i = 0; i < Visibles; i++)
+                Escribir(g, p.T, ft, new RectangleF(x, M + P(20), an, P(44)), Con(Texto, alfa)); if (p.D != "") Parrafo(g, p.D, fn, new RectangleF(x, M + P(66), an, P(56)), Con(Suave, alfa));
+                var antesClip = g.Save(); g.SetClip(new RectangleF(M, y0 - P(4), r.Width - 2 * M, Visibles(p) * fila + P(4)), CombineMode.Intersect);
+                // Selector: cristal más claro con la marca de color de la aplicación.
+                var m = new RectangleF(M + P(14) + dx + pulso * P(4), y0 + (marcada - primera) * fila, r.Width - 2 * M - P(28) - pulso * P(8), fila - P(6));
+                using (var c = Redondo(m, P(14))) using (var b = new LinearGradientBrush(RectangleF.Inflate(m, 1, 1), Con(Color.FromArgb(62 + (int)(70 * pulso), 255, 255, 255), alfa), Con(Color.FromArgb(30 + (int)(50 * pulso), 255, 255, 255), alfa), 90f)) using (var l = new Pen(Con(Color.FromArgb(84, 255, 255, 255), alfa), Math.Max(1f, U))) { g.FillPath(b, c); g.DrawPath(l, c); }
+                using (var c = Redondo(new RectangleF(m.X, m.Y + m.Height * 0.26f, P(4), m.Height * 0.48f), P(2))) using (var b = new SolidBrush(Con(Acento, alfa))) g.FillPath(b, c);
+                for (int i = Math.Max(0, (int)primera); i < p.Ops.Count && i < primera + Visibles(p); i++)
                 {
-                    var o = ops[p + i]; var r = new Rectangle(P(16), P(Alto) + i * P(64), ClientSize.Width - P(32), P(58));
-                    if (p + i == sel) using (var c = Redondo(r, P(12))) g.FillPath(b, c);
-                    TextRenderer.DrawText(g, o.Texto, fo, new Rectangle(m, r.Y, o.Nota == "" ? an : an - P(230), r.Height), o.Peligro ? Rojo : Texto, Corto);
-                    if (o.Nota != "") TextRenderer.DrawText(g, o.Nota, fn, new Rectangle(m + an - P(230), r.Y, P(230), r.Height), p + i == sel ? Texto : Suave, Corto | TextFormatFlags.Right);
+                    var o = p.Ops[i]; float y = y0 + (i - primera) * fila, cerca = Math.Max(0, 1 - Math.Abs(i - marcada)); var q = new RectangleF(x + P(4) * cerca, y, o.Nota == "" ? an : an - P(230), fila - P(6));
+                    Escribir(g, o.Texto, cerca > 0.5f ? fs : fo, q, Con(o.Peligro ? Rojo : Texto, alfa)); if (o.Nota != "") Escribir(g, o.Nota, fn, new RectangleF(x + an - P(230), y, P(230), fila - P(6)), Con(cerca > 0.5f ? Acento : Suave, alfa), true);
                 }
-                TextRenderer.DrawText(g, ayuda, fa, new Rectangle(m, ClientSize.Height - P(46), an, P(36)), Suave, Corto);
+                g.Restore(antesClip);
             }
         }
-        static GraphicsPath Redondo(Rectangle r, int d) { var p = new GraphicsPath(); d *= 2; p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p; }
+#if PRUEBA
+        // Dibuja un instante en un archivo, sin enseñarlo. Devuelve los milisegundos por imagen: el primero y los siguientes.
+        public static double[] Foto(string archivo, Rectangle zona, string pagina, float abierto, float cambio)
+        {
+            using (var m = new MenuJuego(IntPtr.Zero, zona, true, false))
+            {
+                if (pagina == "monitor") m.Entrar(() => m.Rendimiento(1)); if (pagina == "confirmar") m.Entrar(() => m.Confirmar("¿Terminar la transmisión?", "Sunshine se reinicia y puede cerrar el juego. Guarda antes la partida.", "Terminar", null)); m.cambio = cambio; m.alto = m.Alto(m.ahora); if (pagina == "principal") { m.ahora.Sel = 3; m.sel = 2.6f; } else m.sel = m.ahora.Sel;
+                int an = m.P(Ancho) + 2 * m.M, al = (int)m.alto + 2 * m.M; var r = new Rectangle((zona.Width - an) / 2, (zona.Height - al) / 2, an, al); var t = new List<double>();
+                using (var b = new Bitmap(an, al)) { using (var g = Graphics.FromImage(b)) { g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; for (int i = 0; i < 21; i++) { var c = Stopwatch.StartNew(); g.Clear(Color.FromArgb(70, 90, 60)); m.Dibujar(g, r); t.Add(c.Elapsed.TotalMilliseconds); } } b.Save(archivo); }
+                return new[] { t[0], t.Skip(1).Average() };
+            }
+        }
+#endif
     }
 
     // "El PC se suspenderá en 60 s". No quita el foco a lo que haya abierto.
-    public class AvisoSuspension : Flotante
+    public class AvisoSuspension : Cristal
     {
-        int seg; public AvisoSuspension() : base(Screen.PrimaryScreen.Bounds) { Bounds = new Rectangle(Zona.X + (Zona.Width - P(560)) / 2, Zona.Y + P(60), P(560), P(116)); }
+        int seg; public AvisoSuspension() : base(Screen.PrimaryScreen.Bounds) { }
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x08000000; return c; } }
-        public void Poner(int s) { if (s == seg) return; seg = s; Invalidate(); if (!Visible) Show(); }
-        protected override void OnPaint(PaintEventArgs e)
+        public void Poner(int s)
         {
-            using (var a = Letra(24, true)) using (var b = Letra(18))
+            if (s == seg) return; seg = s; int m = P(20), an = P(580) + 2 * m, al = P(116) + 2 * m; var r = new Rectangle(Zona.X + (Zona.Width - an) / 2, Zona.Y + P(40), an, al);
+            Presentar(r, 1, g =>
             {
-                TextRenderer.DrawText(e.Graphics, "El PC se suspenderá en " + seg + " s", a, new Rectangle(P(26), P(18), ClientSize.Width - P(52), P(40)), Texto, Corto);
-                TextRenderer.DrawText(e.Graphics, "Mueve el ratón o pulsa una tecla para cancelarlo.", b, new Rectangle(P(26), P(62), ClientSize.Width - P(52), P(34)), Suave, Corto);
-            }
+                Placa(g, new RectangleF(m, m, an - 2 * m, al - 2 * m), P(22), null, r.Location, 1.2f);
+                using (var a = Letra(24, true)) Escribir(g, "El PC se suspenderá en " + seg + " s", a, new RectangleF(m + P(26), m + P(18), an - 2 * m - P(52), P(40)), Texto); using (var b = Letra(18)) Escribir(g, "Mueve el ratón o pulsa una tecla para cancelarlo.", b, new RectangleF(m + P(26), m + P(62), an - 2 * m - P(52), P(34)), Suave);
+            }); if (!Visible) Show(); Delante();
         }
     }
 }

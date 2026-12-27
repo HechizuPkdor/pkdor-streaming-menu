@@ -85,7 +85,9 @@ namespace Pkdor
         public bool WindowsAuto = false;       // ajustes de Windows solo durante la transmisión
         public HashSet<string> WindowsSin = new HashSet<string>(); // los que no se aplican solos
         public bool MenuJuego = true;          // menú sobre el juego durante la transmisión
-        public string MenuMando = "select_r3"; // combinación del mando que lo abre
+        public Boton MenuMando = Botones.PorDefecto;      // combinaciones que lo abren
+        public int[] MenuTeclas = Teclas.PorDefecto;
+        public bool MenuPausa = true;          // detener el juego mientras el menú está abierto
         public int SuspenderTras = 0;          // minutos tras terminar la transmisión; 0 = nunca
 
         // La ventana comparte una sola copia para que un módulo no borre los ajustes de otro.
@@ -114,7 +116,9 @@ namespace Pkdor
                     if (k == "windows_sin") a.WindowsSin = new HashSet<string>(v.Split(',').Where(x => x != ""));
                     if (k == "modo_manual") a.ModoManual = v == "junto" ? "junto" : "solo";
                     if (k == "menu_juego") a.MenuJuego = v == "1";
-                    if (k == "menu_mando" && Combinacion.Claves.Contains(v)) a.MenuMando = v;
+                    if (k == "menu_mando") a.MenuMando = Botones.Leer(v);
+                    if (k == "menu_teclas") a.MenuTeclas = Teclas.Leer(v) ?? Teclas.PorDefecto;
+                    if (k == "menu_pausa") a.MenuPausa = v == "1";
                     if (k == "suspender_tras" && int.TryParse(v, out n) && n >= 0) a.SuspenderTras = n;
                 }
             }
@@ -129,7 +133,7 @@ namespace Pkdor
                 "ancho=" + Ancho, "alto=" + Alto, "hz=" + Hz, "hdr_manual=" + (HdrManual ? 1 : 0), "modo_manual=" + ModoManual,
                 "buscar_al_abrir=" + (BuscarAlAbrir ? 1 : 0), "versiones_prueba=" + (VersionesPrueba ? 1 : 0),
                 "windows_auto=" + (WindowsAuto ? 1 : 0), "windows_sin=" + string.Join(",", WindowsSin),
-                "menu_juego=" + (MenuJuego ? 1 : 0), "menu_mando=" + MenuMando, "suspender_tras=" + SuspenderTras });
+                "menu_juego=" + (MenuJuego ? 1 : 0), "menu_mando=" + (int)MenuMando, "menu_teclas=" + Teclas.Escribir(MenuTeclas), "menu_pausa=" + (MenuPausa ? 1 : 0), "suspender_tras=" + SuspenderTras });
         }
     }
 

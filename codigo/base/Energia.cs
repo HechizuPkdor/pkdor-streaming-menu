@@ -1,6 +1,7 @@
 // Suspender el PC y comprobar que Moonlight podrá despertarlo.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
@@ -9,7 +10,7 @@ using Microsoft.Win32;
 
 namespace Pkdor
 {
-    public class Requisito { public string Nombre, Texto; public bool Bien; }
+    public class Requisito { public string Nombre, Texto; public bool Bien, Duda; } // Duda: Windows no puede saberlo y nadie lo ha comprobado
 
     public static class Energia
     {
@@ -41,7 +42,13 @@ namespace Pkdor
         // ---- Encendido por red
         const string Clase = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
 
+        // Windows tarda un cuarto de segundo en dar esta lista: se guarda un minuto.
+        static readonly Dictionary<bool, KeyValuePair<DateTime, List<string>>> listas = new Dictionary<bool, KeyValuePair<DateTime, List<string>>>();
         static List<string> PuedenDespertar(bool activados)
+        {
+            lock (listas) { KeyValuePair<DateTime, List<string>> x; if (listas.TryGetValue(activados, out x) && (DateTime.UtcNow - x.Key).Duration() < TimeSpan.FromMinutes(1)) return x.Value; var l = Preguntar(activados); listas[activados] = new KeyValuePair<DateTime, List<string>>(DateTime.UtcNow, l); return l; }
+        }
+        static List<string> Preguntar(bool activados)
         {
             var r = new List<string>(); if (!DevicePowerOpen(0)) return r;
             try { for (uint i = 0; ; i++) { uint n = 1024; var b = new StringBuilder(512); if (!DevicePowerEnumDevices(i, activados ? 0x28000000u : 0x24000000u, 0, b, ref n)) return r; r.Add(b.ToString()); } }
@@ -68,18 +75,38 @@ namespace Pkdor
                 bool wifi = t.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
                 r.Add(new Requisito { Nombre = "Red", Bien = !wifi, Texto = wifi ? "Estás por Wi-Fi: muchos equipos no despiertan así. Usa el cable." : "Conectado por cable." });
                 bool puede = PuedenDespertar(true).Contains(t.Description), m = mag == "1" || mag == "";
-                r.Add(new Requisito { Nombre = "Encendido por red", Bien = puede && m, Texto = !m ? "Activa \"Reactivar en Magic Packet\" en las opciones avanzadas de la tarjeta de red." : puede ? "La tarjeta puede despertar el PC." : "La tarjeta no tiene permiso para despertar el PC." });
+                r.Add(new Requisito { Nombre = "Encendido por red", Bien = puede && m, Texto = !m ? "Activa \"Reactivar en Magic Packet\" en las opciones avanzadas de la tarjeta de red." : puede ? "Windows deja que la tarjeta despierte el PC." : "La tarjeta no tiene permiso para despertar el PC." });
             }
+            bool pro = Probado; r.Add(new Requisito { Nombre = "Prueba real", Bien = pro, Duda = !pro, Texto = pro ? "Comprobado: Moonlight ha despertado este PC." : "Sin comprobar. La BIOS puede impedirlo y Windows no lo sabe. Suspende el PC, despiértalo desde Moonlight y confírmalo aquí." });
             bool sun = Sunshine.EnMarcha(); r.Add(new Requisito { Nombre = "Sunshine", Bien = sun, Texto = sun ? "En marcha: seguirá ahí al despertar." : "Está detenido. El PC despertará, pero no podrás conectarte." });
             return r;
         }
-        public static bool Lista { get { return Revisar().All(x => x.Bien); } }
+        // Qué impide contar con que Moonlight despierte el PC. Null si está todo comprobado.
+        public static Requisito Falta(List<Requisito> r) { return r.FirstOrDefault(x => !x.Bien && !x.Duda) ?? r.FirstOrDefault(x => !x.Bien); }
+        public static Requisito Falta() { return Falta(Revisar()); }
+
+        // ---- Prueba real. Muchas placas apuntan cualquier despertar como "botón de encendido", así que lo confirma el usuario.
+        public static readonly string Archivo = Path.Combine(Rutas.Datos, "despertar.txt");
+        // Vale para esta tarjeta y esta versión de la BIOS: al actualizarla, sus opciones vuelven a las de fábrica.
+        static string Equipo()
+        {
+            string m; var t = Tarjeta(out m); if (t == null) return null;
+            using (var k = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS")) return t.Id + "|" + (k == null ? "" : k.GetValue("BIOSVersion") + "");
+        }
+        public static bool Probado { get { try { return File.Exists(Archivo) && File.ReadAllText(Archivo).Trim() == Equipo(); } catch (IOException) { return false; } } }
+        public static void Confirmar(bool si)
+        {
+            if (!si) { File.Delete(Archivo); Log.Escribir("Encendido por red: sin comprobar"); return; }
+            string e = Equipo(); if (e == null) throw new Exception("No hay ninguna red conectada."); Directory.CreateDirectory(Rutas.Datos); File.WriteAllText(Archivo, e); Log.Escribir("Encendido por red: comprobado por el usuario");
+        }
+
         // Da permiso a la tarjeta de red para despertar el PC.
         public static bool FaltaPermiso { get { string m; var t = Tarjeta(out m); return t != null && !PuedenDespertar(true).Contains(t.Description) && PuedenDespertar(false).Contains(t.Description); } }
         public static void DarPermiso()
         {
             string m; var t = Tarjeta(out m); if (t == null) throw new Exception("No hay ninguna red conectada."); if (!DevicePowerOpen(0)) throw new Exception("Windows no dejó cambiar el permiso.");
             try { uint e = DevicePowerSetDeviceState(t.Description, 1, IntPtr.Zero); if (e != 0) throw new Exception("Windows no dejó cambiar el permiso (" + e + ")."); } finally { DevicePowerClose(); }
+            lock (listas) listas.Clear();
             Log.Escribir("La tarjeta de red ya puede despertar el PC");
         }
     }

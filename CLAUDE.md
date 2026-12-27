@@ -58,4 +58,4 @@ Solo cuando el usuario lo pida. El número de `codigo/version.txt` cambia al pub
 powershell -ExecutionPolicy Bypass -File codigo\seguridad\publicar.ps1 -Titulo "..." -Notas notas.md [-Prueba] -Confirmar
 ```
 
-La etiqueta es numérica (`v0.4`, `v0.4.1`): con texto, la aplicación no la reconoce. Una versión definitiva necesita un número mayor que su versión de prueba.
+La etiqueta es `v0.4`, `v0.4.1` o, para las pruebas, `v0.4-rc2`. `version.txt` lleva lo mismo sin la `v`. La definitiva se ofrece por encima de todas sus pruebas. Las versiones anteriores a la 0.4-rc2 no entienden las etiquetas `-rc`.

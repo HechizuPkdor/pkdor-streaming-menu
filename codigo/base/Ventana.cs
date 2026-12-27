@@ -63,6 +63,8 @@ namespace Pkdor
 
         public Ventana()
         {
+            // Se dibuja con el procesador: hacerlo con la gráfica carga su driver en esta ventana, unos 50 MB más, y memoria de vídeo que es del juego.
+            RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
             Application.Current.Resources.MergedDictionaries.Add((ResourceDictionary)Xaml("Estilos.xaml"));
             W = (Window)Xaml("Ventana.xaml");
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("logo.png")) { var im = System.Windows.Media.Imaging.BitmapFrame.Create(s, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad); C<Image>("Logo").Source = im; }
@@ -86,8 +88,11 @@ namespace Pkdor
             W.PreviewKeyDown += (s, e) => { if (ocupado) e.Handled = true; };
             W.SourceInitialized += (s, e) => BarraOscura();
             // Las luces solo se mueven con la ventana en uso: no gastan nada mientras juegas.
-            W.Activated += (s, e) => Luces(true); W.Deactivated += (s, e) => Luces(false);
-            int mirando = 0; var sonido = new System.Threading.Timer(_ => { if (Interlocked.Exchange(ref mirando, 1) == 1) return; try { Sonido.Vigilar(); Compania.Vigilar(); } finally { mirando = 0; } }, null, 3000, 3000); W.Closed += (s, e) => sonido.Dispose();
+            // Tampoco si nadie la toca durante un rato.
+            var quietud = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) }; quietud.Tick += (s, e) => { quietud.Stop(); Luces(false); }; Action viva = () => { if (!W.IsActive) return; if (!quietud.IsEnabled) Luces(true); else quietud.Stop(); quietud.Start(); };
+            W.Activated += (s, e) => viva(); W.PreviewMouseMove += (s, e) => viva(); W.PreviewKeyDown += (s, e) => viva();
+            // Detrás de un juego, devuelve a Windows la memoria que no usa.
+            var soltar = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; soltar.Tick += (s, e) => { soltar.Stop(); Memoria.Soltar(); }; W.Activated += (s, e) => soltar.Stop(); W.Deactivated += (s, e) => { quietud.Stop(); Luces(false); soltar.Start(); }; W.Closed += (s, e) => { quietud.Stop(); soltar.Stop(); };
             reloj.Interval = TimeSpan.FromSeconds(2); reloj.Tick += (s, e) => { if (!ocupado && actual != null && W.WindowState != WindowState.Minimized) actual.Refrescar(); }; reloj.Start();
         }
 
@@ -113,7 +118,7 @@ namespace Pkdor
                     Func<double, double, AnimationClock> reloj1 = (d, s) =>
                     {
                         var a = new DoubleAnimation(0, d * signo, TimeSpan.FromSeconds(s)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-                        Timeline.SetDesiredFrameRate(a, 20); return a.CreateClock();
+                        Timeline.SetDesiredFrameRate(a, 10); return a.CreateClock();
                     };
                     var cx = reloj1(130, 12 + i * 3); var cy = reloj1(80, 17 + i * 2);
                     t.ApplyAnimationClock(TranslateTransform.XProperty, cx); t.ApplyAnimationClock(TranslateTransform.YProperty, cy);
@@ -129,7 +134,7 @@ namespace Pkdor
 
         public void Ir(Modulo m) { C<ListBox>("Menu").SelectedIndex = Modulos.IndexOf(m); }
         // Cierra del todo, sin dejar el icono junto al reloj. Sunshine y la pantalla virtual no dependen de la ventana.
-        public void Salir() { if (!ocupado && Modulos.All(m => m.PuedeCerrar())) CerrarYa(); }
+        public void Salir() { if (ocupado || !Modulos.All(m => m.PuedeCerrar())) return; Unica.Avisar(Unica.FinBandeja); CerrarYa(); }
         // Cierra sin preguntar: solo para reabrir tras una actualización.
         public void CerrarYa() { forzar = true; W.Close(); }
 

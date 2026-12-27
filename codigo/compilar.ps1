@@ -10,7 +10,8 @@ $res = Get-ChildItem "$PSScriptRoot\base\*","$PSScriptRoot\modulos\*" -Include *
 $res = @($res) + 'logo.png','logo.ico' | ForEach-Object { if ($_ -like '/resource:*') { $_ } else { "/resource:$PSScriptRoot\logo\$_,$_" } }
 $com = '/nologo','/noconfig','/target:winexe','/platform:x64','/optimize+',"/win32icon:$PSScriptRoot\logo\logo.ico"
 $ver = Join-Path ([IO.Path]::GetTempPath()) "pkdor-version-$([guid]::NewGuid()).cs"
-[IO.File]::WriteAllText($ver, "[assembly: System.Reflection.AssemblyVersion(`"$(([version]"$Version.0").ToString(3))`")]")
+if ($Version -notmatch '^(\d+)\.(\d+)(?:\.(\d+))?(?:-rc(\d+))?$') { throw "Version no valida: $Version" }
+[IO.File]::WriteAllText($ver, "[assembly: System.Reflection.AssemblyVersion(`"$($Matches[1]).$($Matches[2]).$([int]$Matches[3]).$([int]$Matches[4])`")]")
 try {
     if ($Prueba) { & $csc $com /define:PRUEBA "/out:$Prueba\prueba.exe" $refs $res $src $ver; exit $LASTEXITCODE }
     & $csc $com "/win32manifest:$PSScriptRoot\base\admin.manifest" "/out:$Destino\Pkdor Streaming Menu.exe" $refs $res $src $ver

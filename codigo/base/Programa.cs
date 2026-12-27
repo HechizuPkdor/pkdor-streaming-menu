@@ -31,11 +31,14 @@ namespace Pkdor
                 if (orden == "vigilar") return Vigilar(a.Length > 1 && a[1] == "sunshine");
                 if (orden == "regreso") return Regreso();
                 if (orden == "medir") return EnMedida();
-                if (orden == "bandeja") return EnBandeja(a.Length < 2);
+                if (orden == "bandeja") return EnBandeja(true);
                 if (orden == "sonido") return Sonido.Ejecutar();
-                if (orden == "compania") return EnCompania();
+                if (orden == "compania") return EnBandeja(false);
 #if PRUEBA
                 if (orden == "prueba-salida") { Sonido.ElegirSalida(a[1]); return 0; }
+                if (orden == "prueba-grabar") return PruebasGrabar.Ejecutar(a[1]);
+                if (orden == "prueba-latido") { while (true) { File.AppendAllText(a[1], Privacidad.Limpiar(".")); Thread.Sleep(40); } }
+                if (orden == "prueba-pausa") { Pausa.Poner(int.Parse(a[1])); Thread.Sleep(20000); return 0; }
                 if (orden == "prueba") return Pruebas.Ejecutar(a[1]);
                 if (orden == "prueba-basica") return PruebasBasicas.Ejecutar(a[1]);
 #endif
@@ -49,24 +52,22 @@ namespace Pkdor
         static int EnMedida() { return Grabacion.Ejecutar(); }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        static int EnBandeja(bool avisar) { return Bandeja.Ejecutar(avisar); }
-
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        static int EnCompania() { return Compania.Ejecutar(); }
+        static int EnBandeja(bool icono) { return Bandeja.Ejecutar(icono); }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static int Abrir(bool esperar)
         {
             Mutex m; if (!Unica.Tomar("PkdorStreaming.Ventana", esperar ? 10000 : 0, out m)) { Unica.Avisar(Unica.Mostrar); return 0; }
-            Unica.Avisar(Unica.FinBandeja); Rutas.Migrar(); ProtegerDatos();
+            Unica.Avisar(Unica.FinAntigua); if (esperar) Unica.Avisar(Unica.FinBandeja); Rutas.Migrar(); ProtegerDatos();
             // Restos de versiones anteriores: la clave recordada y la medición de red ya no se usan.
             foreach (var f in new[] { "acceso.bin", "conexion.json" }) try { File.Delete(System.IO.Path.Combine(Rutas.Datos, f)); } catch (Exception e) { Log.Escribir("Limpieza: " + e.Message); }
             // Si el PC se apagó a mitad de una transmisión, los ajustes de Windows se quedaron puestos.
             if (!Sesion.Viva) try { AjustesWindows.AlTerminar(); } catch (Exception e) { Log.Escribir("Ajustes de Windows: " + e.Message); }
             var app = new Application(); var v = new Ventana(); bool apagando = false; app.SessionEnding += (s, e) => apagando = true;
+            Bandeja.Asegurar();
             Unica.Escuchar(Unica.Mostrar, () => v.W.Dispatcher.BeginInvoke(new Action(v.Traer)));
             app.Run(v.W);
-            if (!v.Forzada && !apagando) Process.Start(new ProcessStartInfo(Rutas.Exe, "bandeja") { UseShellExecute = true });
+            if (!v.Forzada && !apagando) { Bandeja.Asegurar(); Unica.Avisar(Unica.AvisoBandeja); }
             GC.KeepAlive(m); return 0;
         }
         static void ProtegerDatos()
@@ -85,7 +86,7 @@ namespace Pkdor
             int w = Entorno("SUNSHINE_CLIENT_WIDTH", c.Ancho), h = Entorno("SUNSHINE_CLIENT_HEIGHT", c.Alto), hz = Entorno("SUNSHINE_CLIENT_FPS", c.Hz);
             bool hdr = c.Hdr == "si" || (c.Hdr == "auto" && Environment.GetEnvironmentVariable("SUNSHINE_CLIENT_HDR") == "true");
             try { Sonido.AlIniciar(); } catch (Exception e) { Log.Escribir("Sonido: " + e.Message); }
-            try { Compania.AlIniciar(); } catch (Exception e) { Log.Escribir("Menú del juego: " + e.Message); }
+            try { Bandeja.AlIniciar(); } catch (Exception e) { Log.Escribir("Menú del juego: " + e.Message); }
             try { AjustesWindows.AlIniciar(); } catch (Exception e) { Log.Escribir("Ajustes de Windows: " + e.Message); }
             // Si la pantalla falla, Iniciar ya lo registra; los ajustes de Windows se deshacen porque no habrá vigilante que lo haga.
             try { Operaciones.Iniciar(w, h, hz, hdr, c.SoloVirtual ? Modo.Solo : Modo.Principal, true); } catch { AjustesWindows.AlTerminar(); throw; }

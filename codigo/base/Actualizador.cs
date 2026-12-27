@@ -21,9 +21,17 @@ namespace Pkdor
     {
         const string Repo = "HechizuPkdor/pkdor-streaming-menu", Gh = @"C:\Program Files\GitHub CLI\gh.exe";
         static readonly string[] Programas = { "Pkdor Streaming Menu.exe", "Pkdor Lanzador.exe" };
-        public static Version Actual { get { var v = Assembly.GetExecutingAssembly().GetName().Version; return new Version(v.Major, v.Minor, v.Build); } }
+        public static Version Actual { get { return Assembly.GetExecutingAssembly().GetName().Version; } }
 
-        public static string Texto(Version v) { return v.Build > 0 ? v.ToString(3) : v.ToString(2); }
+        // El cuarto número es el de la versión de prueba; 0 es la definitiva, que va después de todas sus pruebas.
+        public static Version Leer(string etiqueta, bool prueba)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(etiqueta, @"^v?(\d{1,4})\.(\d{1,4})(?:\.(\d{1,4}))?(?:-rc(\d{1,4}))?$"); if (!m.Success) return null; Func<int, int> n = i => m.Groups[i].Success ? int.Parse(m.Groups[i].Value) : 0;
+            return new Version(n(1), n(2), n(3), m.Groups[4].Success || !prueba ? n(4) : 1); // la primera prueba se publicó sin número
+        }
+        static bool Mayor(Version a, Version b) { Func<Version, Version> k = v => new Version(v.Major, v.Minor, Math.Max(0, v.Build), v.Revision > 0 ? v.Revision : int.MaxValue); return k(a) > k(b); }
+
+        public static string Texto(Version v) { return (v.Build > 0 ? v.ToString(3) : v.ToString(2)) + (v.Revision > 0 ? " rc" + v.Revision : ""); }
 
         // Devuelve la versión más alta superior a la instalada, o null.
         public static Lanzamiento Buscar(bool pruebas)
@@ -45,15 +53,14 @@ namespace Pkdor
             var l = new List<Lanzamiento>();
             foreach (var o in ((IEnumerable)new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json)).OfType<Dictionary<string, object>>())
             {
-                Version v; string et = o["tag_name"] + ""; if ((bool)o["draft"] || !Version.TryParse(et.TrimStart('v'), out v)) continue; v = new Version(v.Major, v.Minor, Math.Max(0, v.Build));
-                bool pre = (bool)o["prerelease"]; if (pre && !pruebas) continue;
+                bool pre = (bool)o["prerelease"]; string et = o["tag_name"] + ""; var v = Leer(et, pre); if ((bool)o["draft"] || v == null || pre && !pruebas) continue;
                 foreach (var a in ((IEnumerable)o["assets"]).OfType<Dictionary<string, object>>())
                 {
                     object d; string n = a["name"] + "", h = a.TryGetValue("digest", out d) ? d + "" : ""; if (!n.EndsWith(".zip") || !h.StartsWith("sha256:")) continue;
                     l.Add(new Lanzamiento { Version = v, Etiqueta = et, Notas = (o["body"] + "").Replace("\r", "").Replace("**", "").Replace("`", ""), Archivo = n, Url = a["browser_download_url"] + "", Sha256 = h.Substring(7), Prueba = pre }); break;
                 }
             }
-            return l.Where(x => x.Version > actual).OrderByDescending(x => x.Version).FirstOrDefault();
+            Lanzamiento r = null; foreach (var x in l) if (Mayor(x.Version, r == null ? actual : r.Version)) r = x; return r;
         }
 
         static byte[] Bajar(string url)

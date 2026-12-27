@@ -9,12 +9,12 @@ Asistente para configurar el streaming de juegos con [Sunshine](https://github.c
 - **Pantalla virtual.** Al conectarte, crea una pantalla con la resolución, los FPS y el HDR que pide Moonlight. Funciona con el monitor apagado y lo restaura al terminar.
 - **Juegos y tiendas.** Detecta los juegos de Steam, Xbox, GOG, Epic Games, Ubisoft y Riot, y las tiendas instaladas. Eliges cuáles aparecen en Moonlight, con su carátula. Al cerrar un juego, la transmisión termina sola.
 - **Sonido.** Elige si el sonido sale en Moonlight, en el PC o en los dos. También cambia la salida de sonido de Windows. Todo en vivo desde la ventana, el icono junto al reloj o **Ctrl + Alt + Mayús + F9**.
-- **Menú del juego.** Un menú sobre el juego para minimizarlo, cerrarlo aunque no tenga botón, cambiar de ventana, abrir el administrador de tareas, cambiar el sonido o terminar. Se abre manteniendo **Select + R3** en el mando o con **Ctrl + Alt + Mayús + F11**.
+- **Menú del juego.** Un menú sobre el juego para minimizarlo, cerrarlo aunque no tenga botón, cambiar de ventana, abrir el administrador de tareas, ver el rendimiento, cambiar el sonido o terminar. Se abre con **Ctrl + Alt + Mayús + F11** o, en el mando, manteniendo **Vista + stick derecho**; puedes grabar tus propias combinaciones. Mientras está abierto, el juego se detiene para que no reciba el mando.
 - **Suspensión.** Suspende el PC al terminar de transmitir, si nadie lo usa, y comprueba que Moonlight pueda despertarlo por red.
 - **Windows.** Evita que el PC se suspenda, ajusta energía, ratón y teclas especiales, y cambia el modo de proyectar. Todo se puede revertir, o aplicarse solo mientras dura la transmisión.
 - **Sunshine.** Empareja dispositivos con su PIN, bloquéalos o quítalos, activa o desactiva UPnP y ajusta el codificador (NVIDIA NVENC, AMD, Intel o procesador) sin abrir la web. Usa el mismo usuario y clave del panel.
 
-- **Rendimiento.** Muestra cuánta gráfica, procesador, codificador, memoria y red usa la transmisión, en vivo o durante una partida entera.
+- **Rendimiento.** Muestra cuánta gráfica, procesador, codificador, memoria y red usa la transmisión, en vivo o durante una partida entera. También sobre el juego, en la esquina que elijas: compacto (FPS y lo esencial) o completo (FPS reales y generados, tirones, temperatura, relojes, consumo y transmisión).
 
 Avisa cuando hay una versión nueva en GitHub y la instala desde la propia aplicación.
 

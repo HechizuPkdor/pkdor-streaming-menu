@@ -46,6 +46,12 @@ namespace Pkdor
             var p = new StackPanel { Margin = new Thickness(24), MaxWidth = 720 }; p.Children.Add(new TextBlock { Text = Nombre, Style = Estilo("Pagina") });
             titulo = Titulo("Leyendo…"); titulo.FontSize = 20; nota = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }; p.Children.Add(Bloque(titulo, nota));
 
+            // Monitor sobre el juego
+            monModo = new ComboBox { Margin = new Thickness(0, 12, 0, 0) }; monEsq = new ComboBox { Margin = new Thickness(0, 10, 0, 0) }; System.Windows.Automation.AutomationProperties.SetName(monModo, "Monitor en pantalla"); System.Windows.Automation.AutomationProperties.SetName(monEsq, "Esquina del monitor");
+            foreach (var k in MonitorPantalla.Modos) monModo.Items.Add(new ComboBoxItem { Content = MonitorPantalla.Nombre(k), Tag = k }); foreach (var k in MonitorPantalla.Esquinas) monEsq.Items.Add(new ComboBoxItem { Content = MonitorPantalla.NombreEsquina(k), Tag = k });
+            LeerMonitor(); monModo.SelectionChanged += (s, e) => { if (!leyendo) MonitorPantalla.Elegir((string)((ComboBoxItem)monModo.SelectedItem).Tag, null); }; monEsq.SelectionChanged += (s, e) => { if (!leyendo) MonitorPantalla.Elegir(null, (string)((ComboBoxItem)monEsq.SelectedItem).Tag); };
+            p.Children.Add(Bloque(Titulo("Monitor sobre el juego"), monModo, monEsq, Nota("Compacto: FPS, gráfica, memorias y coste de transmitir. Completo: además FPS reales y generados con DLSS (si el juego lo indica), tirones, temperatura, reloj, consumo y todo el detalle. Se ve durante la transmisión y también lo cambias desde el menú del juego. No aparece en juegos a pantalla completa exclusiva.")));
+
             var ley = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) }; ley.Children.Add(Leyenda(Pincel("Acento"), "Transmisión")); ley.Children.Add(Leyenda(new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF)), "Juegos y todo lo demás"));
             var v = new StackPanel(); v.Children.Add(Titulo("Ahora mismo")); v.Children.Add(ley); foreach (var n in new[] { "Gráfica", "Procesador", "Codificador de vídeo", "Memoria de la gráfica", "Memoria RAM" }) { barras[n] = new Barra(n); v.Children.Add(barras[n].Vista); }
             estado = Nota(""); estado.Margin = new Thickness(0, 16, 0, 0); v.Children.Add(estado); p.Children.Add(new Border { Style = Estilo("Bloque"), Child = v });
@@ -56,6 +62,12 @@ namespace Pkdor
             p.Children.Add(Bloque(Titulo("Cómo leerlo"), new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Text = "El codificador es una pieza aparte de la gráfica que los juegos casi no usan: verlo alto no les quita FPS. Lo que sí compite con el juego es la barra Gráfica. Esto mide recursos, no los FPS exactos que pierdes: para saberlos, compara el mismo punto del juego con y sin transmisión." }));
             return new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         }
+        ComboBox monModo, monEsq; bool leyendo;
+        // También se cambia desde el menú del juego y el icono.
+        void LeerMonitor()
+        {
+            if (monModo.IsDropDownOpen || monEsq.IsDropDownOpen) return; string m = MonitorPantalla.Modo, e = MonitorPantalla.Esquina; leyendo = true; foreach (ComboBoxItem i in monModo.Items) if ((string)i.Tag == m) monModo.SelectedItem = i; foreach (ComboBoxItem i in monEsq.Items) if ((string)i.Tag == e) monEsq.SelectedItem = i; monEsq.IsEnabled = m != MonitorPantalla.No; leyendo = false;
+        }
         static UIElement Leyenda(System.Windows.Media.Brush b, string t) { var s = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 20, 0) }; s.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Background = b, Margin = new Thickness(0, 1, 8, 0) }); s.Children.Add(new TextBlock { Text = t, Style = Estilo("Nota") }); return s; }
 
         static string P(double x) { return (x > 0 && x < 10 ? x.ToString("0.0") : x.ToString("0")) + " %"; }
@@ -63,7 +75,7 @@ namespace Pkdor
 
         public override async void Refrescar()
         {
-            if (tomando) return; tomando = true; Muestra m = null; var v = Vista; string error = null;
+            if (tomando) return; tomando = true; Muestra m = null; var v = Vista; LeerMonitor(); string error = null;
             try { await Ventana.EnHilo(() => { bool nuevo = med == null; if (nuevo) { med = new Consumo(); System.Threading.Thread.Sleep(700); } m = med.Tomar(); }); } catch (Exception e) { error = e.Message; Log.Escribir("Rendimiento: " + e); }
             tomando = false; if (m == null) { titulo.Text = "No se pudo medir"; nota.Text = error; return; }
             Pintar(m); PintarGrabacion(Grabacion.Leer(), Grabacion.EnMarcha);
