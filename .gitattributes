@@ -1,7 +1,7 @@
 * text=auto
 
 # El driver esta firmado: ni un byte puede cambiar
-driver/* -text
+driver/** -text
 
 # Los ganchos de git necesitan saltos de linea de Unix
 .githooks/* text eol=lf

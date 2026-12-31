@@ -140,34 +140,12 @@ namespace Pkdor
     // ------------------------------------------------------------------ Driver
     public static class Driver
     {
-        static Guid claseDisplay = new Guid("4d36e968-e325-11ce-bfc1-08002be10318");
+        public static readonly Guid Clase = new Guid("4d36e968-e325-11ce-bfc1-08002be10318");
         public const string HwId = @"Root\MttVDD";
-        const uint DIF_PROPERTYCHANGE = 0x12, DIF_REGISTERDEVICE = 0x19;
+        const uint DIF_PROPERTYCHANGE = 0x12;
         public enum Situacion { NoInstalado, Desactivado, Activo, ConError }
 
-        static SP_DEVINFO_DATA Nuevo() { return new SP_DEVINFO_DATA { cbSize = (uint)Marshal.SizeOf(typeof(SP_DEVINFO_DATA)) }; }
-
-        // Ejecuta la acción sobre nuestro dispositivo. Devuelve false si no existe.
-        static bool Con(Action<IntPtr, SP_DEVINFO_DATA> accion)
-        {
-            IntPtr h = Win.SetupDiGetClassDevsW(ref claseDisplay, null, IntPtr.Zero, 0);
-            if (h == new IntPtr(-1)) throw new Win32Exception();
-            try
-            {
-                var d = Nuevo();
-                for (uint i = 0; Win.SetupDiEnumDeviceInfo(h, i, ref d); i++)
-                {
-                    var buf = new byte[1024]; uint t, r;
-                    if (!Win.SetupDiGetDeviceRegistryPropertyW(h, ref d, 1, out t, buf, (uint)buf.Length, out r)) continue;
-                    var ids = Encoding.Unicode.GetString(buf, 0, (int)r).Split('\0');
-                    if (!ids.Any(x => x.Equals(HwId, StringComparison.OrdinalIgnoreCase))) continue;
-                    accion(h, d);
-                    return true;
-                }
-                return false;
-            }
-            finally { Win.SetupDiDestroyDeviceInfoList(h); }
-        }
+        static bool Con(Action<IntPtr, SP_DEVINFO_DATA> accion) { return Dispositivos.Con(Clase, HwId, accion); }
 
         public static string Instancia()
         {
@@ -176,19 +154,7 @@ namespace Pkdor
             return id;
         }
 
-        public static Situacion Ver()
-        {
-            var s = Situacion.NoInstalado;
-            Con((h, d) =>
-            {
-                uint st, pr;
-                if (Win.CM_Get_DevNode_Status(out st, out pr, d.devInst, 0) != 0) { s = Situacion.ConError; return; }
-                if (pr == 22) s = Situacion.Desactivado;
-                else if (pr != 0) { s = Situacion.ConError; }
-                else s = (st & 8) != 0 ? Situacion.Activo : Situacion.ConError;
-            });
-            return s;
-        }
+        public static Situacion Ver() { uint p; return Dispositivos.Ver(Clase, HwId, out p); }
 
         public static readonly string InfIncluido = Path.Combine(Path.GetDirectoryName(Rutas.Exe), "driver", "MttVDD.inf");
 
@@ -204,7 +170,7 @@ namespace Pkdor
             if (!File.Exists(InfIncluido) && EnWindows()) return;
             if (!File.Exists(InfIncluido)) throw new Exception("Falta la carpeta \"driver\" junto al programa. Descomprime el .zip completo y vuelve a intentarlo.");
             Log.Escribir("Agregando el driver a Windows");
-            if (!Win.SetupCopyOEMInfW(InfIncluido, null, 1, 0, IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero) && !EnWindows())
+            if (!Dispositivos.Agregar(InfIncluido) && !EnWindows())
                 throw new Exception("Windows no aceptó el driver: " + new Win32Exception().Message);
         }
 
@@ -214,30 +180,12 @@ namespace Pkdor
             if (Ver() != Situacion.NoInstalado) return;
             Agregar();
             Log.Escribir("Creando el dispositivo del driver");
-            IntPtr h = Win.SetupDiCreateDeviceInfoList(ref claseDisplay, IntPtr.Zero);
-            if (h == new IntPtr(-1)) throw new Win32Exception();
-            try
-            {
-                var d = Nuevo();
-                if (!Win.SetupDiCreateDeviceInfoW(h, "Display", ref claseDisplay, null, IntPtr.Zero, 1, ref d)) throw new Win32Exception();
-                var id = Encoding.Unicode.GetBytes(HwId + "\0\0");
-                if (!Win.SetupDiSetDeviceRegistryPropertyW(h, ref d, 1, id, (uint)id.Length)) throw new Win32Exception();
-                if (!Win.SetupDiCallClassInstaller(DIF_REGISTERDEVICE, h, ref d)) throw new Win32Exception();
-                bool reinicio;
-                if (!Win.DiInstallDevice(IntPtr.Zero, h, ref d, IntPtr.Zero, 0, out reinicio))
-                {
-                    var ex = new Win32Exception(); bool x;
-                    Win.DiUninstallDevice(IntPtr.Zero, h, ref d, 0, out x);
-                    throw new Exception("Windows no pudo cargar el driver: " + ex.Message);
-                }
-                if (reinicio) Log.Escribir("Windows pide reiniciar para completar la instalación");
-            }
-            finally { Win.SetupDiDestroyDeviceInfoList(h); }
+            Dispositivos.Crear(Clase, "Display", HwId);
         }
 
         public static void Quitar()
         {
-            Con((h, d) => { bool r; if (!Win.DiUninstallDevice(IntPtr.Zero, h, ref d, 0, out r)) throw new Win32Exception(); });
+            bool hay; Dispositivos.Quitar(Clase, HwId, out hay);
             Log.Escribir("Dispositivo eliminado");
         }
 
@@ -805,6 +753,26 @@ namespace Pkdor
             if (linea == "") return t;
             if (t.Length > 0 && !t.EndsWith("\n")) t += "\n";
             return t + linea + "\n";
+        }
+
+        // Una opción suelta del archivo. Null si no está escrita.
+        public static string Opcion(string t, string clave)
+        {
+            var m = Regex.Match(t, @"^[ \t]*" + Regex.Escape(clave) + @"[ \t]*=[ \t]*([^\r\n]*)", RegexOptions.Multiline); return m.Success ? m.Groups[1].Value.Trim() : null;
+        }
+        public static string PonerOpcion(string t, string clave, string valor)
+        {
+            var r = new Regex(@"^[ \t]*" + Regex.Escape(clave) + @"[ \t]*=[^\r\n]*", RegexOptions.Multiline);
+            if (r.IsMatch(t)) return r.Replace(t, x => clave + " = " + valor);
+            return t + (t.Length > 0 && !t.EndsWith("\n") ? "\n" : "") + clave + " = " + valor + "\n";
+        }
+        public static string LeerOpcion(string clave) { try { return Existe ? Opcion(File.ReadAllText(Rutas.SunshineConf), clave) : null; } catch (IOException) { return null; } }
+        // No reinicia Sunshine: lo decide quien llama. Devuelve false si ya estaba así.
+        public static bool GuardarOpcion(string clave, string valor)
+        {
+            if (!Existe) throw new Exception("No encuentro la configuración de Sunshine.");
+            string t = File.ReadAllText(Rutas.SunshineConf), n = PonerOpcion(t, clave, valor); if (t == n) return false;
+            Rutas.Respaldar(Rutas.SunshineConf); File.WriteAllText(Rutas.SunshineConf, n, new UTF8Encoding(false)); Log.Escribir("Sunshine: " + clave + " = " + valor); return true;
         }
 
         public static bool Existe { get { return File.Exists(Rutas.SunshineConf); } }

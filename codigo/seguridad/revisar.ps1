@@ -44,7 +44,7 @@ $ipValida = '^(127\.|0\.0\.0\.0$|255\.|192\.168\.1\.50$|192\.0\.2\.|198\.51\.100
 $ipPrivada = '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)'
 
 # Solo entran los tipos de archivo que usa el proyecto; cualquier otro se mira antes.
-$tipos = '.cs', '.xaml', '.ps1', '.yml', '.md', '.txt', '.manifest', '.ico', '.png', '.dll', '.cat', '.inf', '.sh'
+$tipos = '.cs', '.xaml', '.ps1', '.yml', '.md', '.txt', '.manifest', '.ico', '.png', '.dll', '.sys', '.cat', '.inf', '.sh'
 $sinTipo = '^(\.gitignore|\.gitattributes|\.claude/settings\.json|\.githooks/[a-z-]+)$'
 $prohibidos = '^(datos|salida|paquete|memoria)/|^\.claude/(?!settings\.json$)|^CLAUDE\.local\.md$|(^|/)(privado\.txt|ajustes\.txt|sonido\.txt|juegos\.json|windows-(original|sesion)\.json|registro[^/]*|sunshine[^/]*\.(conf|json|log)|apps\.json|credentials[^/]*|id_(rsa|ed25519)[^/]*|\.env[^/]*|hosts\.yml)$|^LEEME\.txt$'
 
@@ -220,7 +220,7 @@ switch ($Modo) {
     }
     'Historial' { Revisar-Historia $(if ($enGitHub) { 'HEAD' } else { '--branches --tags --remotes' }) }
     'Paquete' {
-        $esperados = 'Pkdor Streaming Menu.exe', 'Pkdor Lanzador.exe', 'LEEME.txt', 'driver/LICENCIA-driver.txt', 'driver/MttVDD.cat', 'driver/MttVDD.dll', 'driver/MttVDD.inf' | ForEach-Object { "Pkdor Streaming Menu/$_" }
+        $esperados = 'Pkdor Streaming Menu.exe', 'Pkdor Lanzador.exe', 'LEEME.txt', 'driver/LICENCIA-driver.txt', 'driver/MttVDD.cat', 'driver/MttVDD.dll', 'driver/MttVDD.inf', 'driver/mando/LICENCIA-mando.txt', 'driver/mando/ViGEmBus.cat', 'driver/mando/ViGEmBus.inf', 'driver/mando/ViGEmBus.sys' | ForEach-Object { "Pkdor Streaming Menu/$_" }
         $vistos = @{}
         $uno = { param($n, $b) $vistos[$n] = 1; if ($esperados -notcontains $n) { Anotar $n 'no debería ir en el paquete' }; Revisar-Texto "nombre de archivo $n" $n $true $false; Revisar-Bytes $n $b ($n -like '*.exe') }
         $r = (Resolve-Path -LiteralPath $Ruta).ProviderPath

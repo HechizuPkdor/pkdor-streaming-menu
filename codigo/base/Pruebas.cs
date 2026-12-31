@@ -18,6 +18,19 @@ namespace Pkdor
         static readonly StringBuilder o = new StringBuilder(); static int mal;
         static void V(string n, bool ok) { o.AppendLine((ok ? "OK    " : "FALLO ") + n); if (!ok) mal++; }
 
+        // De verdad y como administrador: quita el driver del mando y lo vuelve a instalar. No va con las demás; se pide aparte.
+        public static int Mando(string dir)
+        {
+            Action<string> a = q => { uint n = 0; foreach (var z in new[] { "ViGEmBus" }) n += (uint)Dispositivos.Paquetes(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "INF"), z + ".cat").Length; o.AppendLine("--    " + q + ": " + DriverMando.Ver() + ", versión " + DriverMando.EnUso() + ", copias " + n + ", programas " + DriverMando.Instalados(DriverMando.Paquete).Count + ", actualizador " + DriverMando.HayActualizador() + ", falta reiniciar " + DriverMando.FaltaReiniciar()); };
+            try
+            {
+                a("antes"); bool r = DriverMando.Quitar(); a("quitado, reiniciar " + r); V("mando: quitado del todo", r || DriverMando.Ver() == Driver.Situacion.NoInstalado && DriverMando.EnUso() == null && !DriverMando.HayActualizador() && DriverMando.Instalados(DriverMando.Paquete).Count == 0);
+                if (!r) { r = DriverMando.Instalar(); a("instalado, reiniciar " + r); V("mando: instalado y en marcha", r || DriverMando.Ver() == Driver.Situacion.Activo && !DriverMando.HayActualizador()); }
+            }
+            catch (Exception e) { o.AppendLine("EXCEPCIÓN " + e); mal++; a("tras el fallo"); }
+            File.WriteAllText(Path.Combine(dir, "resultado-mando.txt"), o.ToString(), new UTF8Encoding(true)); return mal;
+        }
+
         public static int Ejecutar(string dir)
         {
             try
@@ -36,7 +49,7 @@ namespace Pkdor
                 foreach (var q in AjustesWindows.Todos) V("windows: revierte " + q.Clave, q.Leer() == orig[q.Clave]); V("windows: la copia queda vacía", !cop.Hay);
                 V("proyectar: cuenta las pantallas (" + Pantallas.Conectadas() + ")", Pantallas.Conectadas() > 0);
                 var sal = Sonido.Salidas(); foreach (var q in sal) o.AppendLine("      " + (q.Virtual ? "[virtual] " : "[real] ") + q.Nombre); V("sonido: encuentra salidas", sal.Any(q => !q.Virtual)); o.AppendLine("--    sonido: transmitiendo = " + Sonido.Transmitiendo());
-                V("driver: en uso " + VersionDriver.Texto(VersionDriver.EnUso()) + ", incluido " + VersionDriver.Texto(VersionDriver.Incluida), VersionDriver.EnUso() != null && VersionDriver.Guardadas().Any(q => q.Key == VersionDriver.EnUso()));
+                if (Driver.Ver() == Driver.Situacion.NoInstalado) o.AppendLine("--    driver: la pantalla virtual no está instalada, no se comprueba"); else V("driver: en uso " + VersionDriver.Texto(VersionDriver.EnUso()) + ", incluido " + VersionDriver.Texto(VersionDriver.Incluida), VersionDriver.EnUso() != null && VersionDriver.Guardadas().Any(q => q.Key == VersionDriver.EnUso()));
 
                 // Juegos
                 string real = File.ReadAllText(Rutas.AppsJson); var filas = ModuloJuegos.CrearFilas(real);
@@ -62,7 +75,7 @@ namespace Pkdor
                 v.Modulos.OfType<ModuloJuegos>().First().Poner(filas); int n = 0;
                 foreach (var m in v.Modulos)
                 {
-                    if (m is ModuloSunshine) Ejemplo((ModuloSunshine)m); v.Ir(m); if (m is ModuloSuspension) Esperar(1500); if (m is ModuloSuspension || m is ModuloMenu || m is ModuloSunshine || m is ModuloWindows || m is ModuloSonido || m is ModuloPantalla) Entera(m, dir); if (m is ModuloJuegos) { filas.First(q => q.Nombre == "PEAK").Marcado = true; filas.First(q => q.Nombre == "Among Us").Marcado = true; }
+                    if (m is ModuloSunshine) Ejemplo((ModuloSunshine)m); v.Ir(m); if (m is ModuloSuspension || m is ModuloMando) Esperar(1500); if (m is ModuloMando || m is ModuloSuspension || m is ModuloMenu || m is ModuloSunshine || m is ModuloWindows || m is ModuloSonido || m is ModuloPantalla) Entera(m, dir); if (m is ModuloJuegos) { filas.First(q => q.Nombre == "PEAK").Marcado = true; filas.First(q => q.Nombre == "Among Us").Marcado = true; }
                     w.UpdateLayout(); w.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); Esperar(600);
                     var f = (FrameworkElement)w.Content; var g = new DrawingVisual(); using (var k = g.RenderOpen()) k.DrawRectangle(new VisualBrush(f), null, new Rect(0, 0, f.ActualWidth, f.ActualHeight));
                     Png(g, f.ActualWidth, f.ActualHeight, 1.3, Path.Combine(dir, "ventana" + n++ + ".png"));

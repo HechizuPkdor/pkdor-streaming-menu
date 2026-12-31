@@ -16,6 +16,34 @@ namespace Pkdor
 
         class Falso : AjusteWindows { public string V; public override bool Aplicado() { return V == "si"; } public override string Leer() { return V; } public override void Restaurar(string v) { V = v; } public override void Aplicar() { V = "si"; } }
 
+        // Driver del mando: lo que se lee del PC responde en cualquier equipo, lo tenga o no.
+        static void Mando(string dir)
+        {
+            string inf = Path.Combine(dir, "INF"); Directory.CreateDirectory(inf); File.WriteAllText(Path.Combine(inf, "oem1.inf"), "[Version]\r\nCatalogFile=ViGEmBus.cat\r\n"); File.WriteAllText(Path.Combine(inf, "oem2.inf"), "[Version]\r\n; ViGEmBus.cat\r\nCatalogFile = otro.cat\r\n", Encoding.Unicode); File.WriteAllText(Path.Combine(inf, "oem3.inf"), "[Version]\r\n catalogfile = vigembus.cat \r\n", Encoding.Unicode); File.WriteAllText(Path.Combine(inf, "input.inf"), "CatalogFile=ViGEmBus.cat");
+            V("mando: reconoce solo sus copias en Windows", Dispositivos.Paquetes(inf, DriverMando.Catalogo).OrderBy(q => q).SequenceEqual(new[] { "oem1.inf", "oem3.inf" }));
+            V("mando: reconoce solo los programas que toca", new[] { "ViGEm Bus Driver", "Nefarius Virtual Gamepad Emulation Bus Driver" }.All(q => DriverMando.Paquete.IsMatch(q)) && new[] { "libvirtualhid", "Virtual HID Broker" }.All(q => DriverMando.DePago.IsMatch(q)) && !new[] { "Sunshine", "HidHide", "DS4Windows", "ViGEm Bus Driver Tools", "" }.Any(q => DriverMando.Paquete.IsMatch(q) || DriverMando.DePago.IsMatch(q)));
+            var s = DriverMando.Ver(); var u = DriverMando.EnUso(); o.AppendLine("--    mando: " + s + ", versión " + u + ", actualizador " + DriverMando.HayActualizador() + ", de pago " + DriverMando.HayDePago() + ", falta reiniciar " + DriverMando.FaltaReiniciar());
+            V("mando: el estado y la versión concuerdan", (s == Driver.Situacion.NoInstalado) == (u == null));
+        }
+        static void PaginaMando(Ventana v)
+        {
+            var m = v.Modulos.OfType<ModuloMando>().First(); Func<EstadoMando, string> ve = q => { m.Pintar(q); var l = new System.Collections.Generic.List<string>(); Visibles((System.Windows.Controls.Panel)((System.Windows.Controls.ScrollViewer)m.Vista).Content, l); return string.Join("|", l); };
+            string no = ve(new EstadoMando { HaySunshine = true }), si = ve(new EstadoMando { Driver = Driver.Situacion.Activo, Actualizador = true, DePago = true, HaySunshine = true, Solo = true }), re = ve(new EstadoMando { Driver = Driver.Situacion.ConError, Reiniciar = true }), er = ve(new EstadoMando { Driver = Driver.Situacion.ConError });
+            V("mando: sin driver ofrece instalarlo", no.Contains("Instalar driver") && !no.Contains("Quitar"));
+            V("mando: con driver ofrece quitar cada cosa", si.Contains("Quitar driver") && si.Contains("Quitar el actualizador") && si.Contains("Quitar el driver de pago") && !si.Contains("Instalar driver"));
+            V("mando: si falta reiniciar, no ofrece nada más", re.Contains("reiniciar") && !re.Contains("Instalar driver") && !re.Contains("Quitar"));
+            V("mando: con error ofrece quitarlo", er.Contains("Quitar driver") && er.Contains("no funciona"));
+        }
+        static void Visibles(System.Windows.Controls.Panel p, System.Collections.Generic.List<string> l)
+        {
+            foreach (UIElement x in p.Children)
+            {
+                if (x.Visibility != Visibility.Visible) continue;
+                if (x is System.Windows.Controls.TextBlock) l.Add(((System.Windows.Controls.TextBlock)x).Text); else if (x is System.Windows.Controls.ContentControl) l.Add(((System.Windows.Controls.ContentControl)x).Content + "");
+                else if (x is System.Windows.Controls.Border && ((System.Windows.Controls.Border)x).Child is System.Windows.Controls.Panel) Visibles((System.Windows.Controls.Panel)((System.Windows.Controls.Border)x).Child, l);
+            }
+        }
+
         public static int Ejecutar(string dir)
         {
             try
@@ -37,6 +65,8 @@ namespace Pkdor
                 string c1 = Sunshine.Editar(conf, true, exe), c0 = Sunshine.Editar(c1, false, exe);
                 V("sunshine.conf: conectar", !c1.Contains("PantallaVirtual") && c1.Contains("Pkdor Streaming Menu.exe") && c1.Contains("otro ] [") && c1.EndsWith("\nupnp = enabled\n") && Sunshine.Editar(c1, true, exe) == c1);
                 V("sunshine.conf: desconectar", !c0.Contains("Pkdor") && c0.Contains("otro ] [") && c0.StartsWith("encoder = nvenc\n"));
+                string o1 = Sunshine.PonerOpcion(conf, "gamepad_driver", "vigembus"), o2 = Sunshine.PonerOpcion(o1, "gamepad_driver", "all"); V("sunshine.conf: una opción suelta", o1 == conf + "gamepad_driver = vigembus\n" && o2 == conf + "gamepad_driver = all\n" && Sunshine.Opcion(o2, "gamepad_driver") == "all" && Sunshine.Opcion(conf, "gamepad") == null && Sunshine.PonerOpcion("gamepad_driver=x\r\nb = 1", "gamepad_driver", "all") == "gamepad_driver = all\r\nb = 1");
+                Mando(dir);
                 V("sunshine.conf: vacío", Sunshine.Editar(Sunshine.Editar("a = 1\n", true, exe), false, exe) == "a = 1\n");
 
                 Func<string, string> car = id => Path.Combine(dir, "ci-car", Path.GetFileName(Caratulas.Archivo(id)));
@@ -106,7 +136,8 @@ namespace Pkdor
                 foreach (var q in MonitorPantalla.Modos.Skip(1)) { string fo = Path.Combine(dir, "monitor-" + q + ".png"); MonitorPantalla.Foto(fo, q, md, new System.Drawing.Size(1920, 1080)); using (var foto = new System.Drawing.Bitmap(fo)) V("monitor " + q + ": sin recuadro alrededor", new[] { foto.GetPixel(0, 0), foto.GetPixel(foto.Width - 1, 0), foto.GetPixel(0, foto.Height - 1), foto.GetPixel(foto.Width - 1, foto.Height - 1) }.All(z => z.R == 70 && z.G == 90 && z.B == 60)); }
                 V("monitor: mínimo con lo justo", string.Join(",", MonitorPantalla.Minimas(md).Select(q => q.N + " " + q.V)) == "FPS 88,GPU 91 %,VRAM " + (9.0).ToString("0.0") + " GB,CPU 23 %,RAM " + (15.0).ToString("0.0") + " GB,Codif. 18 %,Red " + (41.7).ToString("0.0") + " Mbps");
                 var mc = MonitorPantalla.Lineas(md, false); var mt = MonitorPantalla.Lineas(md, true); md.HayFps = false; md.G = new LecturaGrafica(); md.M.vatios = 0; var mz = MonitorPantalla.Lineas(md, true);
-                V("monitor: compacto con lo importante", string.Join(",", mc.Select(q => q.N)) == "FPS,Gráfica,VRAM,Procesador,RAM,Transmisión" && mc[0].V == "88"); V("monitor: completo con todo", mt.Count > 18 && mt.Any(q => q.N == "1 % más bajo") && mt.Any(q => q.N == "Temperatura")); V("monitor: sin sensores no inventa datos", !mz.Any(q => q.N == "Temperatura" || q.N == "Consumo") && mz[0].V == "no disponible");
+                V("monitor: compacto con lo importante", string.Join(",", mc.Select(q => q.N)) == "FPS,1 % más bajo,Gráfica,VRAM,Procesador,RAM,Transmisión,Codificador,Red enviada" && mc[0].V == "88" && mc[1].V == "61 FPS" && mc[7].V == "18 %  " + (2.3).ToString("0.0") + " ms" && mc[8].V == (41.7).ToString("0.0") + " Mbps");
+                md.M.activa = false; var mp = MonitorPantalla.Lineas(md, false); md.HayFps = true; var mq = MonitorPantalla.Lineas(md, false); md.HayFps = false; md.M.activa = true; V("monitor: compacto sin transmisión, una sola fila", mp.Count == 6 && mq.Count == 7 && new[] { mp, mq }.All(q => q.Last().N == "Transmisión" && q.Last().V == "parada" && !q.Last().Titulo)); V("monitor: completo con todo", mt.Count > 18 && mt.Any(q => q.N == "1 % más bajo") && mt.Any(q => q.N == "Temperatura")); V("monitor: sin sensores no inventa datos", !mz.Any(q => q.N == "Temperatura" || q.N == "Consumo") && mz[0].V == "no disponible");
                 var fg = new Fotogramas(); for (int q = 0; q < 480; q++) { fg.Evento(7, 0, 100 + q / 120.0); if (q % 2 == 0) { fg.Evento(7, 4, 100 + q / 120.0); fg.Evento(7, 6, 100 + q / 120.0); } fg.Evento(8, 0, 100 + q / 120.0); } V("fps: separa los reales de los generados", Math.Abs(fg.Fps(7, 104) - 120) < 0.5 && Math.Abs(fg.Reales(7, 104) - 60) < 0.5 && fg.Reales(8, 104) == 0);
                 var mg = new MonitorPantalla.Datos { HayFps = true, Fps = 120, Reales = 60, Bajo = 90, G = new LecturaGrafica(), M = new Muestra() }; Func<string, string> va = q => { var x1 = MonitorPantalla.Lineas(mg, true).FirstOrDefault(z => z.N == q); return x1 == null ? null : x1.V; }; bool v1 = va("Reales") == "60  (×2)" && va("Generados") == "60"; mg.Reales = 118; bool v2 = va("Reales") == null && va("Generados") == "0"; mg.Reales = 0; V("monitor: reales, generados y sin dato", v1 && v2 && va("Generados") == "el juego no lo indica");
                 // Una marca de Reflex fabricada en memoria, como la entrega Windows.
@@ -122,6 +153,7 @@ namespace Pkdor
                 else { bool z0 = Energia.Probado; Energia.Confirmar(true); bool z1 = Energia.Probado; File.WriteAllText(Energia.Archivo, "otra tarjeta|otra BIOS"); bool z2 = Energia.Probado; Energia.Confirmar(false); V("suspensión: se confirma, caduca al cambiar el equipo y se puede quitar", !z0 && z1 && !z2 && !Energia.Probado); }
 
                 new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; var v = new Ventana(); V("la ventana y todos los módulos cargan", v.Modulos.Count > 0 && v.Modulos.All(q => q.Vista != null && q.Nombre != ""));
+                PaginaMando(v);
             }
             catch (Exception e) { o.AppendLine("EXCEPCIÓN " + e); mal++; }
             File.WriteAllText(Path.Combine(dir, "resultado-basicas.txt"), o.ToString(), new UTF8Encoding(true)); return mal;

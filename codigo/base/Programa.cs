@@ -41,6 +41,7 @@ namespace Pkdor
                 if (orden == "prueba-latido") { while (true) { File.AppendAllText(a[1], Privacidad.Limpiar(".")); Thread.Sleep(40); } }
                 if (orden == "prueba-pausa") { Pausa.Poner(int.Parse(a[1])); Thread.Sleep(20000); return 0; }
                 if (orden == "prueba") return Pruebas.Ejecutar(a[1]);
+                if (orden == "prueba-mando") return Pruebas.Mando(a[1]);
                 if (orden == "prueba-basica") return PruebasBasicas.Ejecutar(a[1]);
 #endif
             }

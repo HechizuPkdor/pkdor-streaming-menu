@@ -53,7 +53,7 @@ namespace Pkdor
 
         static List<Modulo> CrearModulos()
         {
-            return new List<Modulo> { new ModuloInicio(), new ModuloPantalla(), new ModuloJuegos(), new ModuloSonido(), new ModuloMenu(), new ModuloSuspension(), new ModuloWindows(), new ModuloSunshine(), new ModuloRendimiento() };
+            return new List<Modulo> { new ModuloInicio(), new ModuloPantalla(), new ModuloJuegos(), new ModuloMando(), new ModuloSonido(), new ModuloMenu(), new ModuloSuspension(), new ModuloWindows(), new ModuloSunshine(), new ModuloRendimiento() };
         }
 
         public static object Xaml(string recurso)

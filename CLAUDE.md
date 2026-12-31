@@ -18,7 +18,7 @@ La memoria privada está en `memoria/` y nunca se sube. Léela al empezar y actu
 | `codigo/modulos` | Una clase por página de la ventana, más Sunshine y detección de juegos |
 | `codigo/lanzador` | `Pkdor Lanzador.exe`: abre el juego y espera a que se cierre |
 | `codigo/seguridad` | Revisión de privacidad, hooks y publicación |
-| `driver` | Pantalla virtual firmada. No puede cambiar ni un byte |
+| `driver` | Pantalla virtual y, en `driver/mando`, ViGEmBus, los dos firmados. No puede cambiar ni un byte |
 | `datos`, `memoria`, `salida` | Solo en este PC, fuera de git |
 
 Módulo nuevo: clase que herede de `Modulo` en `codigo/modulos`, añadida a `Ventana.CrearModulos`. Ajuste de Windows nuevo: clase que herede de `AjusteWindows`, añadida a `AjustesWindows.Todos`.
@@ -29,6 +29,7 @@ Módulo nuevo: clase que herede de `Modulo` en `codigo/modulos`, añadida a `Ven
 powershell -ExecutionPolicy Bypass -File codigo\compilar.ps1 -Prueba <carpeta>   # crea prueba.exe
 <carpeta>\prueba.exe prueba-basica <carpeta>    # las mismas que ejecuta GitHub
 <carpeta>\prueba.exe prueba <carpeta>           # completas: necesitan Sunshine, driver y juegos
+<carpeta>\prueba.exe prueba-mando <carpeta>     # quita y reinstala el driver del mando de verdad: pedir permiso antes
 powershell -ExecutionPolicy Bypass -File codigo\seguridad\probar.ps1             # fugas simuladas
 ```
 

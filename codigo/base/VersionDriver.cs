@@ -23,11 +23,12 @@ namespace Pkdor
         public static Version Incluida { get { return DeInf(Driver.InfIncluido); } }
 
         // La que usa ahora mismo el dispositivo. Null si no está instalado.
-        public static Version EnUso()
+        public static Version EnUso() { return EnUso(Driver.Clase, Driver.HwId); }
+        public static Version EnUso(Guid clase, string hw)
         {
-            using (var c = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
+            using (var c = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\" + clase.ToString("B")))
                 foreach (var n in c.GetSubKeyNames().Where(x => x.Length == 4 && x.All(char.IsDigit)))
-                    using (var k = c.OpenSubKey(n)) { Version v; if (k != null && Driver.HwId.Equals(k.GetValue("MatchingDeviceId") + "", StringComparison.OrdinalIgnoreCase) && Version.TryParse(k.GetValue("DriverVersion") + "", out v)) return v; }
+                    using (var k = c.OpenSubKey(n)) { Version v; if (k != null && hw.Equals(k.GetValue("MatchingDeviceId") + "", StringComparison.OrdinalIgnoreCase) && Version.TryParse(k.GetValue("DriverVersion") + "", out v)) return v; }
             return null;
         }
 

@@ -47,8 +47,10 @@ namespace Pkdor
             bool genera = d.Reales > 0 && d.Fps > d.Reales * 1.3; if (genera) f("Reales", d.Reales.ToString("0") + "  (×" + Math.Round(d.Fps / d.Reales).ToString("0") + ")");
             if (!todo)
             {
+                if (d.HayFps) f("1 % más bajo", d.Bajo > 0 ? d.Bajo.ToString("0") + " FPS" : "–");
                 f("Gráfica", Pc(m.gpuTotal) + (hay(d.G.temperatura) ? "  " + d.G.temperatura.ToString("0") + " °C" : "")); f("VRAM", De(m.vramTotal, m.vramHay)); f("Procesador", Pc(m.cpuTotal)); f("RAM", De(m.ramTotal, m.ramHay));
-                f("Transmisión", m.activa ? Pc(m.gpu) + "  " + m.red.ToString("0") + " Mbps" : "parada"); return l;
+                if (!m.activa) { f("Transmisión", "parada"); return l; }
+                t("Transmisión"); f("Codificador", Pc(m.cod) + (m.latencia > 0 ? "  " + m.latencia.ToString("0.0") + " ms" : "")); f("Red enviada", m.red.ToString("0.0") + " Mbps"); return l;
             }
             if (d.Fps > 0) { f("Generados", genera ? (d.Fps - d.Reales).ToString("0") : d.Reales > 0 ? "0" : "el juego no lo indica"); f("1 % más bajo", d.Bajo > 0 ? d.Bajo.ToString("0") + " FPS" : "–"); f("Tiempo por imagen", (1000 / d.Fps).ToString("0.0") + " ms"); }
             t("Gráfica"); f("Uso", Pc(m.gpuTotal)); f("VRAM", De(m.vramTotal, m.vramHay)); if (hay(d.G.temperatura)) f("Temperatura", d.G.temperatura.ToString("0") + " °C"); if (hay(d.G.relojNucleo)) f("Reloj", d.G.relojNucleo.ToString("0") + " MHz"); if (hay(m.vatios)) f("Consumo", m.vatios.ToString("0") + " W"); else if (hay(d.G.potencia)) f("Consumo", d.G.potencia.ToString("0") + " % del límite"); if (hay(d.G.ventilador)) f("Ventilador", d.G.ventilador.ToString("0") + " rpm");

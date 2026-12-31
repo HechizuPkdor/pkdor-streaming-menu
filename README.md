@@ -8,13 +8,14 @@ Asistente para configurar el streaming de juegos con [Sunshine](https://github.c
 
 - **Pantalla virtual.** Al conectarte, crea una pantalla con la resolución, los FPS y el HDR que pide Moonlight. Funciona con el monitor apagado y lo restaura al terminar.
 - **Juegos y tiendas.** Detecta los juegos de Steam, Xbox, GOG, Epic Games, Ubisoft y Riot, y las tiendas instaladas. Eliges cuáles aparecen en Moonlight, con su carátula. Al cerrar un juego, la transmisión termina sola.
+- **Mando.** Instala o quita el driver que presenta a los juegos el mando de Moonlight, que Sunshine ya no incluye. Es gratuito, va sin actualizador y puede evitar los avisos del driver de pago.
 - **Sonido.** Elige si el sonido sale en Moonlight, en el PC o en los dos. También cambia la salida de sonido de Windows. Todo en vivo desde la ventana, el icono junto al reloj o **Ctrl + Alt + Mayús + F9**.
 - **Menú del juego.** Un menú sobre el juego para minimizarlo, cerrarlo aunque no tenga botón, cambiar de ventana, abrir el administrador de tareas, ver el rendimiento, cambiar el sonido o terminar. Se abre con **Ctrl + Alt + Mayús + F11** o, en el mando, manteniendo **Vista + stick derecho**; puedes grabar tus propias combinaciones. Mientras está abierto, el juego se detiene para que no reciba el mando.
 - **Suspensión.** Suspende el PC al terminar de transmitir, si nadie lo usa, y comprueba que Moonlight pueda despertarlo por red.
 - **Windows.** Evita que el PC se suspenda, ajusta energía, ratón y teclas especiales, y cambia el modo de proyectar. Todo se puede revertir, o aplicarse solo mientras dura la transmisión.
 - **Sunshine.** Empareja dispositivos con su PIN, bloquéalos o quítalos, activa o desactiva UPnP y ajusta el codificador (NVIDIA NVENC, AMD, Intel o procesador) sin abrir la web. Usa el mismo usuario y clave del panel.
 
-- **Rendimiento.** Muestra cuánta gráfica, procesador, codificador, memoria y red usa la transmisión, en vivo o durante una partida entera. También sobre el juego, en la esquina que elijas: mínimo (una fila), compacto (FPS y lo esencial) o completo (FPS reales y generados, tirones, temperatura, relojes, consumo y transmisión).
+- **Rendimiento.** Muestra cuánta gráfica, procesador, codificador, memoria y red usa la transmisión, en vivo o durante una partida entera. También sobre el juego, en la esquina que elijas: mínimo (una fila), compacto (FPS, tirones, gráfica, procesador, memoria, codificador y red) o completo (FPS reales y generados, tirones, temperatura, relojes, consumo y transmisión).
 
 Avisa cuando hay una versión nueva en GitHub y la instala desde la propia aplicación.
 
@@ -35,7 +36,8 @@ Avisa cuando hay una versión nueva en GitHub y la instala desde la propia aplic
 1. Descarga el `.zip` de la última versión y descomprímelo entero en una carpeta fija.
 2. Abre `Pkdor Streaming Menu.exe` y acepta el permiso de administrador. Windows puede avisar de "editor desconocido", porque el programa no tiene firma digital.
 3. En **Pantalla virtual**, pulsa **Activar driver** y marca **Adaptar la pantalla al dispositivo que se conecta**. Si Windows pregunta por el editor del driver, debe ser "SignPath Foundation".
-4. En **Juegos y tiendas**, marca lo que quieras y pulsa **Guardar en Moonlight**.
+4. En **Mando**, si aparece **Instalar driver**, púlsalo. Si Sunshine es anterior a septiembre de 2026, puede que ya esté instalado.
+5. En **Juegos y tiendas**, marca lo que quieras y pulsa **Guardar en Moonlight**.
 
 Haz la primera prueba con el monitor encendido. Guardar cambios reinicia Sunshine y corta cualquier transmisión en curso.
 
@@ -56,7 +58,7 @@ Si te quedas sin imagen con la pantalla virtual encendida, pulsa **Ctrl + Alt + 
 | Archivo | Para qué |
 |---|---|
 | `C:\VirtualDisplayDriver\vdd_settings.xml` | Resoluciones de la pantalla virtual |
-| `C:\Program Files\Sunshine\config\sunshine.conf` | Añade su comando de inicio y fin de sesión |
+| `C:\Program Files\Sunshine\config\sunshine.conf` | Añade su comando de inicio y fin de sesión, y el driver del mando elegido |
 | `C:\Program Files\Sunshine\config\apps.json` | Lista de juegos y tiendas de Moonlight |
 
 El módulo Windows cambia opciones de tu usuario (plan de energía, ratón, teclas especiales, juego) y guarda los valores anteriores en `datos`.
@@ -88,3 +90,5 @@ Crea `datos\privado.txt`, que no se sube: apunta ahí tu nombre, correos, domini
 ## Créditos
 
 Incluye [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) 26.12.3, con licencia MIT. Su texto está en `driver\LICENCIA-driver.txt`.
+
+Incluye también [ViGEmBus](https://github.com/nefarius/ViGEmBus) 1.21.442, de Nefarius Software Solutions e.U., con licencia BSD de 3 cláusulas y sin cambios. Su texto está en `driver\mando\LICENCIA-mando.txt`. Su autor no participa en este proyecto.

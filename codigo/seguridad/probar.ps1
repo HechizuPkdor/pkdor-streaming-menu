@@ -71,6 +71,7 @@ try {
         Bloquea 'nombre de otro PC en un texto UTF-16' 'codigo\x.txt' ([byte[]]((255, 254) + [Text.Encoding]::Unicode.GetBytes("es $($pc.ToUpper())")))
         Bloquea 'dato privado en el nombre del archivo' "codigo\$pc.txt" 'nada'
         Bloquea 'imagen sin aprobar' 'codigo\logo\captura.png' ([byte[]](137, 80, 78, 71, 0, 1, 2, 3))
+        Bloquea 'driver sin aprobar' 'driver\mando\otro.sys' ([byte[]](77, 90, 0, 1, 2, 3))
         Bloquea 'archivo de datos' 'datos\ajustes.txt' 'ancho=1'
         Bloquea 'conexión sin pasar por el control' 'codigo\base\x.cs' ('var w = new ' + 'WebClient();')
         Bloquea 'memoria privada' 'memoria\x.md' 'nada'
@@ -103,6 +104,9 @@ try {
         [IO.File]::WriteAllText("$p\LEEME.txt", 'nada', $u); 'Pkdor Streaming Menu.exe', 'Pkdor Lanzador.exe' | ForEach-Object { [IO.File]::WriteAllBytes("$p\$_", [byte[]](77, 90, 0, 0)) }
         $rev = 'powershell -NoProfile -ExecutionPolicy Bypass -File codigo\seguridad\revisar.ps1 -Modo Paquete -Ruta'
         Ver 'deja pasar un paquete limpio' ((Correr "$rev `"$tmp\p`"") -eq 0)
+        Rename-Item "$p\driver\mando\ViGEmBus.cat" 'x.cat'
+        Ver 'bloquea: falta un archivo del driver del mando' ((Correr "$rev `"$tmp\p`"") -ne 0)
+        Rename-Item "$p\driver\mando\x.cat" 'ViGEmBus.cat'
         [IO.File]::WriteAllBytes("$p\Pkdor Lanzador.exe", [byte[]](77, 90, 0, 0) + [Text.Encoding]::Unicode.GetBytes($pc))
         Compress-Archive $p "$tmp\p.zip"
         Ver 'bloquea: dato dentro de un programa del zip' ((Correr "$rev `"$tmp\p.zip`"") -ne 0)

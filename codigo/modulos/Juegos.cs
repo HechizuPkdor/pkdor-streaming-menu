@@ -104,7 +104,7 @@ namespace Pkdor
     public class ModuloJuegos : Modulo
     {
         public override string Nombre { get { return "Juegos y tiendas"; } }
-        public override string Icono { get { return "\uE7FC"; } }
+        public override string Icono { get { return "\uE719"; } }
         public override string Descripcion { get { return "Elige qué juegos y tiendas aparecen en Moonlight."; } }
         readonly ObservableCollection<Fila> filas = new ObservableCollection<Fila>(); ICollectionView vista; bool preparado, buscado, lote;
 

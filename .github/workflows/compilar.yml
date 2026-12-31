@@ -49,13 +49,15 @@ jobs:
 
       - name: Firma del driver
         run: |
-          Get-ChildItem driver\* -Include *.dll, *.cat | ForEach-Object {
+          Get-ChildItem driver -Recurse -Include *.dll, *.sys, *.cat | ForEach-Object {
             $f = Get-AuthenticodeSignature $_.FullName
             "$($_.Name): $($f.Status)"
             if ($f.Status -ne 'Valid') { throw "Firma no valida: $($_.Name)" }
           }
           $h = (Get-FileHash driver\MttVDD.inf).Hash
           if ($h -ne '2CB2BBF71A3174BC37E5E12BE245EB8B767B6B3AAC0AB2B36DA55CCC61F943B9') { throw 'MttVDD.inf ha cambiado: Windows rechazaria el driver.' }
+          $h = (Get-FileHash driver\mando\ViGEmBus.inf).Hash
+          if ($h -ne '4231781A6DB9CCF89987839A7B1EA5EED590B70190AD43CB1C7E03A1FB280BF8') { throw 'ViGEmBus.inf ha cambiado: Windows rechazaria el driver.' }
 
       - name: Paquete
         run: |
